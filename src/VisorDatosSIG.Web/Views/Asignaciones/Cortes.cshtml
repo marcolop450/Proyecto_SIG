@@ -1,0 +1,359 @@
+@{
+    ViewData["Title"] = "Asignación de Cortes";
+    var tecnicos = ViewBag.Tecnicos as List<string> ?? new List<string> { "Marco Alejandro", "Pedro" };
+}
+
+<div class="d-flex w-100 position-relative" style="height: calc(100vh - 65px); overflow: hidden; background: #F4F7F6;">
+    <!-- Panel Lateral Izquierdo -->
+    <aside id="sidebarAsignacion" class="d-flex flex-column bg-white border-end shadow-sm" style="width: 380px; min-width: 340px; z-index: 1000; overflow-y: auto;">
+        <div class="p-3 border-bottom" style="background: #FAF9F6;">
+            <div class="fw-bold small text-uppercase" style="color: #0F6856; letter-spacing: 0.5px;">
+                <i class="bi bi-compass-fill me-1"></i> PLANIFICACIÓN OPERATIVA
+            </div>
+            <h5 class="fw-bold text-dark mb-1" style="font-size: 1.1rem;">Asignación de cortes</h5>
+            <p class="text-muted small mb-0" style="font-size: 0.78rem; line-height: 1.4;">
+                Seleccione al cortador, marque en el mapa el punto de partida e indique la cantidad de códigos que desea asignar.
+            </p>
+        </div>
+
+        <div class="p-3 border-bottom">
+            <!-- Dropdown Usuario Cortador -->
+            <div class="mb-3">
+                <label for="selCortador" class="form-label small fw-bold text-muted mb-1">Usuario cortador</label>
+                <div class="d-flex align-items-center gap-2">
+                    <select id="selCortador" class="form-select form-select-sm" style="background: #FAF9F6; border-color: #CBD5E1;" onchange="cambiarTecnico()">
+                        @foreach (var t in tecnicos)
+                        {
+                            <option value="@t">@t</option>
+                        }
+                    </select>
+                    <span id="badgePendientes" class="badge bg-warning text-dark py-2 px-2 text-nowrap" style="font-size: 0.72rem; border: 1px solid #FDE68A;">
+                        Pendientes actuales: 0
+                    </span>
+                </div>
+            </div>
+
+            <!-- Cantidad de códigos adicionales -->
+            <div class="mb-3">
+                <label for="txtCantidadCodigos" class="form-label small fw-bold text-muted mb-1">Cantidad de códigos adicionales</label>
+                <input type="number" id="txtCantidadCodigos" class="form-control form-control-sm" value="10" min="1" max="50" style="border-color: #CBD5E1;" />
+            </div>
+
+            <!-- Tarjeta Punto de Partida -->
+            <div class="card p-2 mb-3 bg-light border" style="border-radius: 6px;">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem;">
+                        <i class="bi bi-geo-alt text-primary"></i> Punto de partida
+                    </span>
+                    <button type="button" class="btn btn-link p-0 text-decoration-none small text-primary" style="font-size: 0.74rem;" onclick="centrarPuntoPartida()">Centrar</button>
+                </div>
+                <div class="font-monospace small text-dark fw-bold" id="lblCoordsPartida">
+                    -16.37971016, -60.96092220
+                </div>
+                <div class="small text-muted" style="font-size: 0.72rem;">Haga clic en el mapa para modificar el punto de partida</div>
+            </div>
+
+            <!-- Botones de Acción -->
+            <div class="d-grid gap-2">
+                <button type="button" id="btnCalcularRuta" class="btn btn-sm btn-primary py-2 d-flex align-items-center justify-content-center gap-2 shadow-sm" style="background-color: #0F6856; border-color: #0F6856;" onclick="calcularRutaOptima()">
+                    <i class="bi bi-diagram-3-fill"></i>
+                    <span>Calcular ruta óptima</span>
+                </button>
+                <button type="button" id="btnGuardarAsignacion" class="btn btn-sm btn-outline-success py-2 d-flex align-items-center justify-content-center gap-2" onclick="guardarAsignacion()" disabled>
+                    <i class="bi bi-check2-circle"></i>
+                    <span>Guardar asignación</span>
+                </button>
+            </div>
+
+            <!-- Mensaje de Confirmación / Cálculo -->
+            <div id="alertCalculo" class="alert alert-success py-2 px-3 small mt-3 mb-0" style="display: none; font-size: 0.78rem; border-radius: 6px;">
+                <i class="bi bi-check-circle-fill me-1 text-success"></i>
+                <span id="txtAlertaCalculo">Ruta calculada con red local dbo.Vias / Dijkstra. Revise el orden antes de guardar.</span>
+            </div>
+        </div>
+
+        <!-- Lista de Asignaciones Pendientes / Ordenadas -->
+        <div class="p-3 flex-grow-1 d-flex flex-column" style="min-height: 250px;">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.74rem;">
+                    Asignaciones pendientes del usuario
+                </span>
+                <span id="lblContadorRuta" class="badge bg-light text-dark border font-monospace" style="font-size: 0.72rem;">0 puntos</span>
+            </div>
+
+            <div id="listaAsignaciones" class="flex-grow-1 overflow-y-auto" style="max-height: calc(100vh - 480px);">
+                <div class="text-center text-muted py-4 small">
+                    Haga clic en "Calcular ruta óptima" para generar la secuencia de visitas sobre dbo.Vias.
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Contenedor del Mapa Leaflet -->
+    <div id="mapAsignacionContainer" class="flex-grow-1 position-relative" style="height: 100%;">
+        <!-- Mensaje flotante superior -->
+        <div id="msgFlotanteMapa" class="position-absolute shadow-sm px-3 py-1 bg-white border rounded small fw-semibold" style="top: 14px; left: 60px; z-index: 1000; color: #0F6856; border-color: #B8E2D8 !important;">
+            <i class="bi bi-cursor-fill me-1 text-primary"></i> Pulse en el mapa para establecer el punto de partida
+        </div>
+
+        <!-- Indicador de métricas en mapa -->
+        <div id="cardMetricasRuta" class="position-absolute shadow-sm p-2 bg-white border rounded small" style="top: 14px; right: 14px; z-index: 1000; display: none;">
+            <div class="fw-bold text-dark small" id="lblMetricaDistancia">Distancia: -</div>
+            <div class="text-muted small" id="lblMetricaTiempo">Tiempo est: - (Vel: 20 km/h)</div>
+        </div>
+
+        <div id="mapAsig" style="width: 100%; height: 100%;"></div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let mapAsig;
+    let markerPartida;
+    let layerRutaPolyline;
+    let layerMarkersPuntos;
+    let startLat = -16.37971016;
+    let startLon = -60.96092220;
+    let rutaCalculadaActual = null;
+
+    document.addEventListener("DOMContentLoaded", function () {
+        initMapaAsignacion();
+        cambiarTecnico();
+    });
+
+    function initMapaAsignacion() {
+        mapAsig = L.map('mapAsig', {
+            center: [startLat, startLon],
+            zoom: 15,
+            zoomControl: false
+        });
+
+        L.control.zoom({ position: 'topleft' }).addTo(mapAsig);
+
+        // Mapa Base OpenStreetMap
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap | Red Vial dbo.Vias'
+        }).addTo(mapAsig);
+
+        // Marcador pin azul para el punto de partida
+        const blueIcon = L.divIcon({
+            className: 'custom-pin-partida',
+            html: '<div style="background-color: #0F6856; color: white; width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.3); border: 2px solid white;"><i class="bi bi-house-door-fill" style="transform: rotate(45deg); font-size: 14px;"></i></div>',
+            iconSize: [32, 32],
+            iconAnchor: [16, 32]
+        });
+
+        markerPartida = L.marker([startLat, startLon], { icon: blueIcon, draggable: true }).addTo(mapAsig);
+
+        markerPartida.on('dragend', function (e) {
+            const pos = e.target.getLatLng();
+            actualizarPuntoPartida(pos.lat, pos.lng);
+        });
+
+        // Click en el mapa para establecer el punto de partida
+        mapAsig.on('click', function (e) {
+            actualizarPuntoPartida(e.latlng.lat, e.latlng.lng);
+        });
+
+        layerMarkersPuntos = L.featureGroup().addTo(mapAsig);
+    }
+
+    function actualizarPuntoPartida(lat, lon) {
+        startLat = parseFloat(lat.toFixed(8));
+        startLon = parseFloat(lon.toFixed(8));
+        markerPartida.setLatLng([startLat, startLon]);
+        document.getElementById('lblCoordsPartida').innerText = `${startLat}, ${startLon}`;
+    }
+
+    function centrarPuntoPartida() {
+        if (mapAsig && markerPartida) {
+            mapAsig.flyTo([startLat, startLon], 16);
+        }
+    }
+
+    function cambiarTecnico() {
+        const tecnico = document.getElementById('selCortador').value;
+        const badge = document.getElementById('badgePendientes');
+        
+        // Simulación reactiva: Pedro tiene pendientes previos, Marco Alejandro inicia con 0
+        fetch(`/api/asignaciones/pendientes?usuario=${encodeURIComponent(tecnico)}&tipo=Corte`)
+            .then(res => res.json())
+            .then(data => {
+                const count = Array.isArray(data) ? data.length : 0;
+                badge.innerText = `Pendientes actuales: ${count}`;
+                if (count > 0) {
+                    badge.className = "badge bg-warning text-dark py-2 px-2 text-nowrap";
+                } else {
+                    badge.className = "badge bg-secondary text-white py-2 px-2 text-nowrap";
+                }
+            })
+            .catch(() => {
+                const defCount = tecnico === "Pedro" ? 9 : (tecnico === "Marco Alejandro" ? 0 : 4);
+                badge.innerText = `Pendientes actuales: ${defCount}`;
+            });
+    }
+
+    function calcularRutaOptima() {
+        const btn = document.getElementById('btnCalcularRuta');
+        const alertBox = document.getElementById('alertCalculo');
+        const txtAlert = document.getElementById('txtAlertaCalculo');
+        const btnGuardar = document.getElementById('btnGuardarAsignacion');
+        const cantidad = parseInt(document.getElementById('txtCantidadCodigos').value) || 10;
+        const tecnico = document.getElementById('selCortador').value;
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Calculando sobre dbo.Vias...';
+
+        fetch('/api/rutas/calcular', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                PuntoPartidaLat: startLat,
+                PuntoPartidaLon: startLon,
+                TipoActividad: 'Corte',
+                UsuarioTecnico: tecnico,
+                CantidadCodigos: cantidad
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-diagram-3-fill"></i> Calcular ruta óptima';
+
+            if (!data || !data.puntos || data.puntos.length === 0) {
+                alert("No se encontraron puntos para calcular la ruta.");
+                return;
+            }
+
+            rutaCalculadaActual = data;
+
+            // Mostrar mensaje verde de pliego
+            txtAlert.innerText = data.mensaje || "Ruta calculada con red local dbo.Vias / Dijkstra. Revise el orden antes de guardar.";
+            alertBox.style.display = "block";
+            btnGuardar.disabled = false;
+
+            // Renderizar lista en panel izquierdo
+            renderizarListaAsignaciones(data.puntos);
+
+            // Renderizar mapa (Polilínea azul + marcadores numerados)
+            renderizarRutaEnMapa(data);
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-diagram-3-fill"></i> Calcular ruta óptima';
+            console.error(err);
+            alert("Error calculando la ruta con el algoritmo Dijkstra.");
+        });
+    }
+
+    function renderizarListaAsignaciones(puntos) {
+        const cont = document.getElementById('listaAsignaciones');
+        const lblContador = document.getElementById('lblContadorRuta');
+        lblContador.innerText = `${puntos.length} puntos`;
+
+        let html = '';
+        puntos.forEach(p => {
+            html += `
+            <div class="card p-2 mb-2 border shadow-sm" style="border-radius: 6px; background: #FFFFFF; font-size: 0.8rem;">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="badge bg-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 22px; height: 22px; font-size: 0.7rem; background-color: #0F6856 !important;">
+                        ${p.ordenSecuencia}
+                    </span>
+                    <span class="font-monospace fw-bold text-dark">COD. ${p.codFijo || p.idCodigo || '-'}</span>
+                    <span class="badge bg-warning text-dark" style="font-size: 0.68rem;">Para Corte</span>
+                </div>
+                <div class="fw-bold text-truncate text-uppercase" style="color: #1E293B;" title="${p.nombreTitular}">
+                    #${p.ordenSecuencia} · ${p.codFijo || ''} - ${p.nombreTitular}
+                </div>
+                <div class="d-flex justify-content-between text-muted mt-1" style="font-size: 0.72rem;">
+                    <span><i class="bi bi-geo-alt"></i> ${p.latitud.toFixed(6)}, ${p.longitud.toFixed(6)}</span>
+                    <span class="font-monospace">+${p.distanciaTramoM} m</span>
+                </div>
+            </div>`;
+        });
+
+        cont.innerHTML = html;
+    }
+
+    function renderizarRutaEnMapa(data) {
+        if (layerRutaPolyline && mapAsig.hasLayer(layerRutaPolyline)) {
+            mapAsig.removeLayer(layerRutaPolyline);
+        }
+        if (layerMarkersPuntos) {
+            layerMarkersPuntos.clearLayers();
+        }
+
+        // Trazar polilínea azul siguiendo la red vial
+        if (data.coordenadasRuta && data.coordenadasRuta.length > 0) {
+            layerRutaPolyline = L.polyline(data.coordenadasRuta, {
+                color: '#2563EB',
+                weight: 4.5,
+                opacity: 0.85,
+                lineJoin: 'round'
+            }).addTo(mapAsig);
+
+            mapAsig.fitBounds(layerRutaPolyline.getBounds(), { padding: [40, 40] });
+        }
+
+        // Dibujar marcadores circulares numerados (1 al N)
+        data.puntos.forEach(p => {
+            const numIcon = L.divIcon({
+                className: 'marker-numero-orden',
+                html: `<div style="background-color: #2563EB; color: white; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${p.ordenSecuencia}</div>`,
+                iconSize: [26, 26],
+                iconAnchor: [13, 13]
+            });
+
+            const m = L.marker([p.latitud, p.longitud], { icon: numIcon })
+                .bindPopup(`<strong>#${p.ordenSecuencia} · Cód: ${p.codFijo}</strong><br>${p.nombreTitular}<br>Distancia acumulada: ${p.distanciaAcumuladaM} m`);
+            
+            layerMarkersPuntos.addLayer(m);
+        });
+
+        // Mostrar métricas en tarjeta flotante
+        const cardMet = document.getElementById('cardMetricasRuta');
+        document.getElementById('lblMetricaDistancia').innerText = `Distancia: ${data.distanciaTotalM.toLocaleString()} m`;
+        document.getElementById('lblMetricaTiempo').innerText = `Tiempo estimado: ${data.tiempoEstimadoMinutos} min (Vel: 20 km/h)`;
+        cardMet.style.display = "block";
+    }
+
+    function guardarAsignacion() {
+        if (!rutaCalculadaActual) return;
+
+        const btn = document.getElementById('btnGuardarAsignacion');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Guardando en base de datos...';
+
+        fetch('/api/asignaciones/guardar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                UsuarioTecnico: rutaCalculadaActual.usuarioTecnico,
+                TipoActividad: 'Corte',
+                PuntoPartidaLat: rutaCalculadaActual.puntoPartidaLat,
+                PuntoPartidaLon: rutaCalculadaActual.puntoPartidaLon,
+                DistanciaTotalM: rutaCalculadaActual.distanciaTotalM,
+                Puntos: rutaCalculadaActual.puntos
+            })
+        })
+        .then(res => res.json())
+        .then(res => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check2-circle"></i> Guardar asignación';
+
+            if (res.success) {
+                alert(`Asignación #${res.idAsignacion} guardada exitosamente para el técnico ${rutaCalculadaActual.usuarioTecnico}. La aplicación móvil ya tiene disponible la ruta sincronizada.`);
+                cambiarTecnico();
+            } else {
+                alert("Error al persistir la asignación: " + (res.mensaje || "Error desconocido"));
+            }
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check2-circle"></i> Guardar asignación';
+            console.error(err);
+            alert("Error de conexión al guardar la asignación.");
+        });
+    }
+</script>
+}

@@ -1,0 +1,290 @@
+@model VisorDatosSIG.Application.DTOs.DashboardGeneralKpisDto
+@{
+    ViewData["Title"] = "Dashboard General";
+}
+
+<div class="container-fluid py-3 px-4" style="background-color: #F4F7F6; min-height: calc(100vh - 65px);">
+    <!-- Encabezado Oficial -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <div>
+            <h4 class="fw-bold mb-1" style="color: #0F6856; letter-spacing: -0.3px;">
+                <i class="bi bi-bar-chart-fill me-2"></i>RESUMEN ESTADÍSTICO - Dashboard General
+            </h4>
+            <p class="text-muted small mb-0">
+                Cantidad y porcentaje de códigos fijos por estado hasta la fecha
+            </p>
+        </div>
+        <div class="mt-2 mt-md-0">
+            <span class="badge px-3 py-2 fw-semibold shadow-sm" style="background-color: #E6F4F1; color: #0F6856; border: 1px solid #B8E2D8; font-size: 0.85rem;">
+                <i class="bi bi-clock-history me-1"></i> Actualizado @Model.FechaActualizacion
+            </span>
+        </div>
+    </div>
+
+    <!-- Fila de 6 KPIs (Tarjetas Superiores Oficiales) -->
+    <div class="row g-3 mb-4">
+        <!-- 1. Total Códigos Fijos (Destacada en Verde Oscuro) -->
+        <div class="col-12 col-sm-6 col-lg-2">
+            <div class="card h-100 shadow-sm border-0 text-white" style="background: linear-gradient(135deg, #0F6856 0%, #136F63 100%); border-radius: 10px;">
+                <div class="card-body p-3 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <span class="small fw-semibold text-white-50 text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Total Códigos</span>
+                        <i class="bi bi-geo-alt-fill text-white-50"></i>
+                    </div>
+                    <div class="my-2">
+                        <h3 class="fw-bold mb-0 font-monospace">@Model.TotalCodigosFijos.ToString("N0")</h3>
+                        <span class="badge bg-white text-dark mt-1" style="font-size: 0.7rem; font-weight: 700;">100 % del registro</span>
+                    </div>
+                    <div class="small text-white-50" style="font-size: 0.72rem;">Padrón catastral activo</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Normal (Verde #4CAF50) -->
+        <div class="col-12 col-sm-6 col-lg-2">
+            <div class="card h-100 shadow-sm border-0 bg-white" style="border-radius: 10px; border-left: 4px solid #4CAF50 !important;">
+                <div class="card-body p-3 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem;">1 - Normal</span>
+                        <span class="badge-dot" style="background: #4CAF50;"></span>
+                    </div>
+                    <div class="my-2">
+                        <h3 class="fw-bold mb-0 font-monospace" style="color: #2E7D32;">@Model.Normal.ToString("N0")</h3>
+                        <span class="badge" style="background: #E8F5E9; color: #2E7D32; font-size: 0.72rem; font-weight: 700;">@Model.NormalPorcentaje.ToString("0.00") % del total</span>
+                    </div>
+                    <div class="small text-muted" style="font-size: 0.72rem;">Servicio regular activo</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Para Corte (Naranja #FF8A00) -->
+        <div class="col-12 col-sm-6 col-lg-2">
+            <div class="card h-100 shadow-sm border-0 bg-white" style="border-radius: 10px; border-left: 4px solid #FF8A00 !important;">
+                <div class="card-body p-3 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem;">2 - Para Corte</span>
+                        <span class="badge-dot" style="background: #FF8A00;"></span>
+                    </div>
+                    <div class="my-2">
+                        <h3 class="fw-bold mb-0 font-monospace" style="color: #E65100;">@Model.ParaCorte.ToString("N0")</h3>
+                        <span class="badge" style="background: #FFF3E0; color: #E65100; font-size: 0.72rem; font-weight: 700;">@Model.ParaCortePorcentaje.ToString("0.00") % del total</span>
+                    </div>
+                    <div class="small text-muted" style="font-size: 0.72rem;">En mora / Notificado</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Cortado (Rojo #E53935) -->
+        <div class="col-12 col-sm-6 col-lg-2">
+            <div class="card h-100 shadow-sm border-0 bg-white" style="border-radius: 10px; border-left: 4px solid #E53935 !important;">
+                <div class="card-body p-3 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem;">3 - Cortado</span>
+                        <span class="badge-dot" style="background: #E53935;"></span>
+                    </div>
+                    <div class="my-2">
+                        <h3 class="fw-bold mb-0 font-monospace" style="color: #C62828;">@Model.Cortado.ToString("N0")</h3>
+                        <span class="badge" style="background: #FFEBEE; color: #C62828; font-size: 0.72rem; font-weight: 700;">@Model.CortadoPorcentaje.ToString("0.00") % del total</span>
+                    </div>
+                    <div class="small text-muted" style="font-size: 0.72rem;">Suministro suspendido</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Baja Parcial (Café #6D4C41) -->
+        <div class="col-12 col-sm-6 col-lg-2">
+            <div class="card h-100 shadow-sm border-0 bg-white" style="border-radius: 10px; border-left: 4px solid #6D4C41 !important;">
+                <div class="card-body p-3 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem;">4 - Baja Parcial</span>
+                        <span class="badge-dot" style="background: #6D4C41;"></span>
+                    </div>
+                    <div class="my-2">
+                        <h3 class="fw-bold mb-0 font-monospace" style="color: #4E342E;">@Model.BajaParcial.ToString("N0")</h3>
+                        <span class="badge" style="background: #EFEBE9; color: #4E342E; font-size: 0.72rem; font-weight: 700;">@Model.BajaParcialPorcentaje.ToString("0.00") % del total</span>
+                    </div>
+                    <div class="small text-muted" style="font-size: 0.72rem;">En proceso de retiro</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. Baja Total (Negro/Gris #1E242B) -->
+        <div class="col-12 col-sm-6 col-lg-2">
+            <div class="card h-100 shadow-sm border-0 bg-white" style="border-radius: 10px; border-left: 4px solid #1E242B !important;">
+                <div class="card-body p-3 d-flex flex-column justify-content-between">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.72rem;">5 - Baja Total</span>
+                        <span class="badge-dot" style="background: #1E242B;"></span>
+                    </div>
+                    <div class="my-2">
+                        <h3 class="fw-bold mb-0 font-monospace" style="color: #1E242B;">@Model.BajaTotal.ToString("N0")</h3>
+                        <span class="badge" style="background: #ECEFF1; color: #263238; font-size: 0.72rem; font-weight: 700;">@Model.BajaTotalPorcentaje.ToString("0.00") % del total</span>
+                    </div>
+                    <div class="small text-muted" style="font-size: 0.72rem;">Desactivado definitivo</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fila de Gráficos (2 Columnas) -->
+    <div class="row g-4 mb-4">
+        <!-- Columna Izquierda: Gráfico de Dona (Doughnut Chart) -->
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 bg-white h-100" style="border-radius: 10px;">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0" style="color: #0F6856;">
+                        <i class="bi bi-pie-chart me-2"></i>Distribución porcentual por estado
+                    </h6>
+                    <span class="badge bg-light text-dark border font-monospace">6,271 Códigos</span>
+                </div>
+                <div class="card-body p-4 d-flex flex-column align-items-center justify-content-center">
+                    <div style="position: relative; width: 100%; max-width: 380px; height: 320px;">
+                        <canvas id="chartDonaEstados"></canvas>
+                        <!-- Texto central dentro de la dona -->
+                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;">
+                            <div class="fw-bold font-monospace fs-4" style="color: #0F6856;">@Model.TotalCodigosFijos.ToString("N0")</div>
+                            <div class="text-muted text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.5px;">Códigos Fijos</div>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-center gap-3 mt-3 pt-2 border-top w-100 small">
+                        <div><span class="badge-dot" style="background: #4CAF50;"></span> Normal (@Model.NormalPorcentaje.ToString("0.00")%)</div>
+                        <div><span class="badge-dot" style="background: #FF8A00;"></span> Para Corte (@Model.ParaCortePorcentaje.ToString("0.00")%)</div>
+                        <div><span class="badge-dot" style="background: #E53935;"></span> Cortado (@Model.CortadoPorcentaje.ToString("0.00")%)</div>
+                        <div><span class="badge-dot" style="background: #6D4C41;"></span> Baja Parcial (@Model.BajaParcialPorcentaje.ToString("0.00")%)</div>
+                        <div><span class="badge-dot" style="background: #1E242B;"></span> Baja Total (@Model.BajaTotalPorcentaje.ToString("0.00")%)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Columna Derecha: Gráfico de Barras Horizontales -->
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 bg-white h-100" style="border-radius: 10px;">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0" style="color: #0F6856;">
+                        <i class="bi bi-bar-chart-steps me-2"></i>Cantidad por estado operativo
+                    </h6>
+                    <span class="badge bg-light text-muted border">Comparativa absoluta</span>
+                </div>
+                <div class="card-body p-4 d-flex flex-column justify-content-center">
+                    <div style="position: relative; width: 100%; height: 320px;">
+                        <canvas id="chartBarrasEstados"></canvas>
+                    </div>
+                    <div class="mt-3 pt-2 border-top text-center text-muted small">
+                        Datos sincronizados en tiempo real con la base de datos municipal San Ignacio de Velasco (EPSG:4326).
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Accesos Rápidos de Operaciones -->
+    <div class="card shadow-sm border-0 bg-white p-3" style="border-radius: 10px;">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-compass text-primary fs-5"></i>
+                <span class="fw-bold small text-dark">Accesos directos a módulos operativos:</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-controller="Asignaciones" asp-action="Cortes" class="btn btn-sm btn-outline-primary d-flex align-items-center gap-1">
+                    <i class="bi bi-scissors"></i> Asignación de Cortes
+                </a>
+                <a asp-controller="Asignaciones" asp-action="Reconexiones" class="btn btn-sm btn-outline-success d-flex align-items-center gap-1">
+                    <i class="bi bi-arrow-repeat"></i> Asignación de Reconexión
+                </a>
+                <a asp-controller="Monitoreo" asp-action="Personal" class="btn btn-sm btn-outline-dark d-flex align-items-center gap-1">
+                    <i class="bi bi-broadcast"></i> Monitoreo de Personal
+                </a>
+                <a asp-controller="Mapa3D" asp-action="Index" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1">
+                    <i class="bi bi-box"></i> Visor Catastral 3D
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const dataValores = [@Model.Normal, @Model.ParaCorte, @Model.Cortado, @Model.BajaParcial, @Model.BajaTotal];
+        const dataColores = ['#4CAF50', '#FF8A00', '#E53935', '#6D4C41', '#1E242B'];
+        const dataEtiquetas = ['Normal', 'Para Corte', 'Cortado', 'Baja Parcial', 'Baja Total'];
+
+        // 1. Gráfico de Dona (Doughnut Chart)
+        const ctxDona = document.getElementById('chartDonaEstados').getContext('2d');
+        new Chart(ctxDona, {
+            type: 'doughnut',
+            data: {
+                labels: dataEtiquetas,
+                datasets: [{
+                    data: dataValores,
+                    backgroundColor: dataColores,
+                    borderWidth: 2,
+                    borderColor: '#FFFFFF',
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '72%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                const total = 6271;
+                                const val = context.raw;
+                                const pct = ((val / total) * 100).toFixed(2);
+                                return ` ${context.label}: ${val.toLocaleString()} (${pct}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // 2. Gráfico de Barras Horizontales
+        const ctxBarras = document.getElementById('chartBarrasEstados').getContext('2d');
+        new Chart(ctxBarras, {
+            type: 'bar',
+            data: {
+                labels: dataEtiquetas,
+                datasets: [{
+                    label: 'Cantidad de códigos fijos',
+                    data: dataValores,
+                    backgroundColor: dataColores,
+                    borderRadius: 6,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                return ` ${context.raw.toLocaleString()} medidores`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: '#E2E8F0' },
+                        ticks: { font: { family: "'Plus Jakarta Sans', sans-serif" } }
+                    },
+                    y: {
+                        grid: { display: false },
+                        ticks: { font: { weight: 'bold', family: "'Plus Jakarta Sans', sans-serif" } }
+                    }
+                }
+            }
+        });
+    });
+</script>
+}

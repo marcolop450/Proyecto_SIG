@@ -71,3 +71,107 @@ public class FiltrosDisponiblesDto
     public List<string> ListaMZA { get; set; } = new();
     public List<string> ListaLotes { get; set; } = new();
 }
+
+public class DashboardGeneralKpisDto
+{
+    public int TotalCodigosFijos { get; set; } = 6271;
+    public int Normal { get; set; } = 3828;
+    public double NormalPorcentaje { get; set; } = 61.04;
+    public int ParaCorte { get; set; } = 221;
+    public double ParaCortePorcentaje { get; set; } = 3.52;
+    public int Cortado { get; set; } = 1203;
+    public double CortadoPorcentaje { get; set; } = 19.18;
+    public int BajaParcial { get; set; } = 475;
+    public double BajaParcialPorcentaje { get; set; } = 7.57;
+    public int BajaTotal { get; set; } = 544;
+    public double BajaTotalPorcentaje { get; set; } = 8.67;
+    public string FechaActualizacion { get; set; } = "15/10/2026 13:15";
+}
+
+public class CalcularRutaRequestDto
+{
+    public double PuntoPartidaLat { get; set; } = -16.37971016;
+    public double PuntoPartidaLon { get; set; } = -60.96092220;
+    public string TipoActividad { get; set; } = "Corte"; // 'Corte', 'Reconexion'
+    public string? UsuarioTecnico { get; set; }
+    public int CantidadCodigos { get; set; } = 10;
+}
+
+public class PuntoRutaDto
+{
+    public int OrdenSecuencia { get; set; }
+    public int? IdCodigo { get; set; }
+    public int? CodFijo { get; set; }
+    public string? NombreTitular { get; set; }
+    public double Latitud { get; set; }
+    public double Longitud { get; set; }
+    public string? Estado { get; set; }
+    public double DistanciaTramoM { get; set; }
+    public double DistanciaAcumuladaM { get; set; }
+}
+
+public class RutaCalculadaDto
+{
+    public string TipoActividad { get; set; } = "Corte";
+    public string? UsuarioTecnico { get; set; }
+    public double PuntoPartidaLat { get; set; }
+    public double PuntoPartidaLon { get; set; }
+    public int CantidadPuntos { get; set; }
+    public double DistanciaTotalM { get; set; }
+    public int TiempoEstimadoMinutos { get; set; }
+    public double VelocidadKmH { get; set; } = 20.0;
+    public string Mensaje { get; set; } = string.Empty;
+    public List<PuntoRutaDto> Puntos { get; set; } = new();
+    public List<double[]> CoordenadasRuta { get; set; } = new(); // [lat, lon]
+    public string GeoJson { get; set; } = string.Empty;
+}
+
+public class GuardarAsignacionRequestDto
+{
+    public string UsuarioTecnico { get; set; } = string.Empty;
+    public string TipoActividad { get; set; } = "Corte";
+    public double PuntoPartidaLat { get; set; }
+    public double PuntoPartidaLon { get; set; }
+    public double DistanciaTotalM { get; set; }
+    public List<PuntoRutaDto> Puntos { get; set; } = new();
+}
+
+public class MonitoreoRecorridoDto
+{
+    public int TotalRecorridos { get; set; } = 1;
+    public int TotalPosiciones { get; set; } = 21;
+    public string Fecha { get; set; } = "2026-09-26";
+    public int IntervaloAutoRefreshSeg { get; set; } = 120;
+    public double DistanciaTotalM { get; set; } = 2584.0;
+    public string NombreTrabajador { get; set; } = "Pedro";
+    public string Actividad { get; set; } = "Corte";
+    public string UltimaPosicionFecha { get; set; } = "2026-09-26 08:59:00";
+    public List<PosicionGpsDto> Posiciones { get; set; } = new();
+}
+
+public class PosicionGpsDto
+{
+    public int IdPosicion { get; set; }
+    public DateTime FechaHora { get; set; }
+    public double Latitud { get; set; }
+    public double Longitud { get; set; }
+    public double Velocidad { get; set; }
+    public double Rumbo { get; set; }
+    public double Precision { get; set; }
+    public string EstadoOperativo { get; set; } = string.Empty;
+    public int? IdDetalle { get; set; }
+    public int? CodFijo { get; set; }
+}
+
+public class RegistrarEjecucionOrdenDto
+{
+    public int IdDetalle { get; set; }
+    public int CodFijo { get; set; }
+    public string EstadoOrden { get; set; } = "Cortado"; // 'Cortado', 'Observado'
+    public int? LecturaMedidor { get; set; }
+    public string? Observacion { get; set; }
+    public double LatitudGPS { get; set; }
+    public double LongitudGPS { get; set; }
+    public double? PrecisionGPS { get; set; }
+    public List<string>? FotografiasBase64 { get; set; }
+}

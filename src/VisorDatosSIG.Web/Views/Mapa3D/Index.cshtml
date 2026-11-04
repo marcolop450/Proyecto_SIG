@@ -1,0 +1,455 @@
+@{
+    ViewData["Title"] = "Visor Catastral 3D (WebGL)";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" />
+    <style>
+        #mapLibreContainer {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background-color: #F4F7F6;
+        }
+
+        .maplibregl-canvas {
+            outline: none;
+        }
+
+        .btn-view-mode.active {
+            background-color: #0F6856 !important;
+            color: #FFFFFF !important;
+            border-color: #0F6856 !important;
+        }
+
+        .badge-dot {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+    </style>
+}
+
+<div class="d-flex w-100 position-relative" style="height: calc(100vh - 65px); overflow: hidden; background: #F4F7F6;">
+    <!-- Panel Lateral Izquierdo Oficial -->
+    <aside id="sidebarMapa3D" class="d-flex flex-column bg-white border-end shadow-sm" style="width: 360px; min-width: 320px; z-index: 1000; overflow-y: auto;">
+        <!-- Cabecera del Panel -->
+        <div class="p-3 border-bottom" style="background: #FAF9F6;">
+            <div class="fw-bold small text-uppercase" style="color: #0F6856; letter-spacing: 0.5px;">
+                <i class="bi bi-box me-1"></i> VISUALIZACIÓN WEBGL
+            </div>
+            <h5 class="fw-bold text-dark mb-1" style="font-size: 1.1rem;">Mapa catastral 3D</h5>
+            <p class="text-muted small mb-0" style="font-size: 0.78rem; line-height: 1.4;">
+                Arrastre con el botón derecho para inclinar y rotar. Use la rueda para acercar o alejar.
+            </p>
+        </div>
+
+        <div class="p-3 border-bottom">
+            <!-- Selector de Modo: Vista 2D vs Vista 3D -->
+            <label class="form-label small fw-bold text-muted mb-1 text-uppercase" style="font-size: 0.72rem;">Modo de Visualización</label>
+            <div class="btn-group w-100 mb-3" role="group">
+                <button type="button" id="btnModo2D" class="btn btn-sm btn-outline-secondary btn-view-mode" onclick="setModoVisualizacion('2D')">
+                    <i class="bi bi-map me-1"></i> Vista 2D
+                </button>
+                <button type="button" id="btnModo3D" class="btn btn-sm btn-outline-secondary btn-view-mode active" onclick="setModoVisualizacion('3D')">
+                    <i class="bi bi-box me-1"></i> Vista 3D
+                </button>
+            </div>
+
+            <!-- Selector Mapa de Fondo -->
+            <div class="mb-3">
+                <label for="selFondoMapa" class="form-label small fw-bold text-muted mb-1">Mapa de fondo</label>
+                <select id="selFondoMapa" class="form-select form-select-sm" style="background: #FAF9F6; border-color: #CBD5E1;" onchange="cambiarFondoMapa(this.value)">
+                    <option value="osm" selected>OpenStreetMap</option>
+                    <option value="sin_fondo">Sin fondo</option>
+                </select>
+                <div class="small text-muted mt-1" style="font-size: 0.7rem;" id="descFondo">
+                    Muestra calles, áreas verdes y cuerpos de agua como el Embalse El Guapomó.
+                </div>
+            </div>
+
+            <!-- Filtro Estado del Código Fijo -->
+            <div class="mb-3">
+                <label for="selFiltroEstado3D" class="form-label small fw-bold text-muted mb-1">Estado del Código Fijo</label>
+                <select id="selFiltroEstado3D" class="form-select form-select-sm" style="background: #FAF9F6; border-color: #CBD5E1;" onchange="filtrarCodigosFijos3D(this.value)">
+                    <option value="0" selected>Todos los estados</option>
+                    <option value="1">1 - Normal (Regular)</option>
+                    <option value="2">2 - Para corte (Mora)</option>
+                    <option value="3">3 - Cortado (Suspendido)</option>
+                    <option value="4">4 - Baja parcial</option>
+                    <option value="5">5 - Baja total</option>
+                </select>
+            </div>
+
+            <!-- Control de Capas del Mapa -->
+            <div class="mb-3">
+                <div class="fw-bold small text-muted text-uppercase mb-2" style="font-size: 0.72rem; letter-spacing: 0.5px;">
+                    <i class="bi bi-layers me-1 text-primary"></i> Control de Capas del Mapa
+                </div>
+
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="chk3DCodigosFijos" checked onchange="toggleCapa3D('codigos_fijos', this.checked)" />
+                    <label class="form-check-label small" for="chk3DCodigosFijos">
+                        <span class="badge-dot" style="background: #2563EB;"></span> Códigos fijos
+                    </label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="chk3DManzanas" checked onchange="toggleCapa3D('manzanas', this.checked)" />
+                    <label class="form-check-label small" for="chk3DManzanas">
+                        <span class="badge-dot" style="background: #F87171;"></span> Manzanas (plano)
+                    </label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="chk3DLotes" checked onchange="toggleCapa3D('lotes', this.checked)" />
+                    <label class="form-check-label small" for="chk3DLotes">
+                        <span class="badge-dot" style="background: #FBBF24;"></span> Lotes (plano)
+                    </label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="chk3DVias" checked onchange="toggleCapa3D('vias', this.checked)" />
+                    <label class="form-check-label small" for="chk3DVias">
+                        <span class="badge-dot" style="background: #475569;"></span> Vías
+                    </label>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="chk3DDimensiones" checked onchange="toggleCapa3D('dimensiones', this.checked)" />
+                    <label class="form-check-label small" for="chk3DDimensiones">
+                        <span class="badge-dot" style="background: #8B5CF6;"></span> Dimensiones y superficie
+                    </label>
+                </div>
+
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100 py-1" style="font-size: 0.78rem;" onclick="limpiarSeleccion3D()">
+                    <i class="bi bi-x-circle me-1"></i> Limpiar selección
+                </button>
+            </div>
+
+            <!-- Botones de Cámara Inferior -->
+            <div class="pt-2 border-top">
+                <label class="form-label small fw-bold text-muted mb-1 text-uppercase" style="font-size: 0.72rem;">Perspectiva de Cámara</label>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-light border flex-fill py-1 small" onclick="setInclinacionCamara(60)">
+                        <i class="bi bi-aspect-ratio me-1 text-primary"></i> Vista inclinada
+                    </button>
+                    <button type="button" class="btn btn-sm btn-light border flex-fill py-1 small" onclick="setInclinacionCamara(0)">
+                        <i class="bi bi-grid-3x3 me-1 text-primary"></i> Vista superior
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ficha de Selección Catastral Rápida -->
+        <div class="p-3 flex-grow-1" id="panelFicha3D" style="display: none;">
+            <div class="card p-3 border shadow-sm" style="border-radius: 8px;">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="badge" id="badgeEstado3D" style="background: #D1FAE5; color: #065F46;">Normal</span>
+                    <span class="font-monospace fw-bold text-dark small" id="lblCodFijo3D">COD. -</span>
+                </div>
+                <h6 class="fw-bold mb-1 text-dark" id="lblTitular3D">-</h6>
+                <div class="text-muted small mb-2" id="lblUbicacion3D">UV - · Mz - · Lote -</div>
+                <div class="small font-monospace text-muted" id="lblCoords3D">-16.377, -60.963</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Contenedor del Mapa WebGL MapLibre GL JS -->
+    <div id="mapLibreContainer" class="flex-grow-1 position-relative">
+        <div id="mapLibre" style="width: 100%; height: 100%;"></div>
+
+        <!-- Indicador de Zoom y Escala Métrica -->
+        <div class="position-absolute shadow-sm px-2 py-1 bg-white border rounded small fw-semibold font-monospace" style="bottom: 30px; left: 14px; z-index: 10; font-size: 0.76rem; color: #1E293B;">
+            <span id="lblZoomLevel">Zoom: 14.4</span> | Escala: 300 m
+        </div>
+
+        <!-- Atribución Inferior Oficial -->
+        <div class="position-absolute shadow-sm px-2 py-1 bg-white border rounded small text-muted" style="bottom: 6px; right: 10px; z-index: 10; font-size: 0.72rem;">
+            MapLibre GL JS · Fondo OpenStreetMap · WGS 84 / EPSG:4326 · Solo consulta
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+<script>
+    let map3D;
+    let rawGeoCodigosFijos = null;
+    let rawGeoManzanas = null;
+    let rawGeoLotes = null;
+    let rawGeoVias = null;
+    let isFondoActivo = true;
+
+    document.addEventListener("DOMContentLoaded", function () {
+        initMapLibre();
+    });
+
+    function initMapLibre() {
+        map3D = new maplibregl.Map({
+            container: 'mapLibre',
+            style: {
+                version: 8,
+                sources: {
+                    'osm-tiles': {
+                        type: 'raster',
+                        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+                        tileSize: 256,
+                        attribution: '&copy; OpenStreetMap'
+                    }
+                },
+                layers: [
+                    {
+                        id: 'osm-layer',
+                        type: 'raster',
+                        source: 'osm-tiles',
+                        minzoom: 0,
+                        maxzoom: 20
+                    }
+                ]
+            },
+            center: [-60.963, -16.377], // MapLibre usa [lon, lat]
+            zoom: 14.4,
+            pitch: 60, // 3D inclinación por defecto
+            bearing: -15,
+            antialias: true
+        });
+
+        // Controles de navegación MapLibre (Zoom +, -, Brújula)
+        map3D.addControl(new maplibregl.NavigationControl({
+            showCompass: true,
+            showZoom: true,
+            visualizePitch: true
+        }), 'top-left');
+
+        map3D.on('zoom', function () {
+            document.getElementById('lblZoomLevel').innerText = `Zoom: ${map3D.getZoom().toFixed(1)}`;
+        });
+
+        map3D.on('load', function () {
+            cargarCapasVectoriales3D();
+        });
+    }
+
+    function cargarCapasVectoriales3D() {
+        // 1. Manzanas (Polígonos Rosados/Salmón)
+        fetch('/api/capas/manzanas')
+            .then(res => res.json())
+            .then(geojson => {
+                rawGeoManzanas = geojson;
+                map3D.addSource('src-manzanas', { type: 'geojson', data: geojson });
+
+                map3D.addLayer({
+                    id: 'layer-manzanas-fill',
+                    type: 'fill',
+                    source: 'src-manzanas',
+                    paint: {
+                        'fill-color': '#F87171',
+                        'fill-opacity': 0.22
+                    }
+                });
+
+                map3D.addLayer({
+                    id: 'layer-manzanas-line',
+                    type: 'line',
+                    source: 'src-manzanas',
+                    paint: {
+                        'line-color': '#EF4444',
+                        'line-width': 1.6
+                    }
+                });
+            });
+
+        // 2. Lotes (Polígonos Naranja Claro)
+        fetch('/api/capas/lotes?limit=15300')
+            .then(res => res.json())
+            .then(geojson => {
+                rawGeoLotes = geojson;
+                map3D.addSource('src-lotes', { type: 'geojson', data: geojson });
+
+                map3D.addLayer({
+                    id: 'layer-lotes-fill',
+                    type: 'fill',
+                    source: 'src-lotes',
+                    paint: {
+                        'fill-color': '#FBBF24',
+                        'fill-opacity': 0.18
+                    }
+                });
+
+                map3D.addLayer({
+                    id: 'layer-lotes-line',
+                    type: 'line',
+                    source: 'src-lotes',
+                    paint: {
+                        'line-color': '#D97706',
+                        'line-width': 0.9
+                    }
+                });
+            });
+
+        // 3. Vías (Líneas Gris Oscuro/Azuladas)
+        fetch('/api/capas/vias')
+            .then(res => res.json())
+            .then(geojson => {
+                rawGeoVias = geojson;
+                map3D.addSource('src-vias', { type: 'geojson', data: geojson });
+
+                map3D.addLayer({
+                    id: 'layer-vias-line',
+                    type: 'line',
+                    source: 'src-vias',
+                    paint: {
+                        'line-color': '#475569',
+                        'line-width': 2.4,
+                        'line-opacity': 0.9
+                    }
+                });
+            });
+
+        // 4. Códigos Fijos (Puntos coloreados por estado)
+        fetch('/api/capas/codigosfijos?limit=6500')
+            .then(res => res.json())
+            .then(geojson => {
+                rawGeoCodigosFijos = geojson;
+                map3D.addSource('src-codigosfijos', { type: 'geojson', data: geojson });
+
+                map3D.addLayer({
+                    id: 'layer-codigosfijos-points',
+                    type: 'circle',
+                    source: 'src-codigosfijos',
+                    paint: {
+                        'circle-radius': 4.5,
+                        'circle-color': [
+                            'match',
+                            ['get', 'estado'],
+                            1, '#4CAF50', // Normal (Verde)
+                            2, '#FF8A00', // Para Corte (Naranja)
+                            3, '#E53935', // Cortado (Rojo)
+                            4, '#6D4C41', // Baja Parcial (Café)
+                            5, '#1E242B', // Baja Total (Gris Oscuro)
+                            '#4CAF50'
+                        ],
+                        'circle-stroke-width': 1.2,
+                        'circle-stroke-color': '#FFFFFF'
+                    }
+                });
+
+                // Clic en punto para mostrar ficha
+                map3D.on('click', 'layer-codigosfijos-points', function (e) {
+                    if (!e.features || e.features.length === 0) return;
+                    const p = e.features[0].properties;
+                    const coords = e.features[0].geometry.coordinates;
+
+                    mostrarFicha3D(p, coords);
+                });
+
+                map3D.on('mouseenter', 'layer-codigosfijos-points', function () {
+                    map3D.getCanvas().style.cursor = 'pointer';
+                });
+                map3D.on('mouseleave', 'layer-codigosfijos-points', function () {
+                    map3D.getCanvas().style.cursor = '';
+                });
+            });
+    }
+
+    function setModoVisualizacion(modo) {
+        document.getElementById('btnModo2D').classList.remove('active');
+        document.getElementById('btnModo3D').classList.remove('active');
+
+        if (modo === '3D') {
+            document.getElementById('btnModo3D').classList.add('active');
+            map3D.easeTo({ pitch: 60, bearing: -15, duration: 1000 });
+        } else {
+            document.getElementById('btnModo2D').classList.add('active');
+            map3D.easeTo({ pitch: 0, bearing: 0, duration: 1000 });
+        }
+    }
+
+    function setInclinacionCamara(pitch) {
+        map3D.easeTo({ pitch: pitch, duration: 800 });
+        if (pitch > 20) {
+            document.getElementById('btnModo3D').classList.add('active');
+            document.getElementById('btnModo2D').classList.remove('active');
+        } else {
+            document.getElementById('btnModo2D').classList.add('active');
+            document.getElementById('btnModo3D').classList.remove('active');
+        }
+    }
+
+    function cambiarFondoMapa(val) {
+        const desc = document.getElementById('descFondo');
+        if (val === 'sin_fondo') {
+            if (map3D.getLayer('osm-layer')) {
+                map3D.setLayoutProperty('osm-layer', 'visibility', 'none');
+            }
+            desc.innerText = "Muestra solo capas vectoriales sobre lienzo gris claro.";
+        } else {
+            if (map3D.getLayer('osm-layer')) {
+                map3D.setLayoutProperty('osm-layer', 'visibility', 'visible');
+            }
+            desc.innerText = "Muestra calles, áreas verdes y cuerpos de agua como el Embalse El Guapomó.";
+        }
+    }
+
+    function filtrarCodigosFijos3D(estadoVal) {
+        const num = parseInt(estadoVal);
+        if (!map3D.getLayer('layer-codigosfijos-points')) return;
+
+        if (num === 0) {
+            map3D.setFilter('layer-codigosfijos-points', null);
+        } else {
+            map3D.setFilter('layer-codigosfijos-points', ['==', ['get', 'estado'], num]);
+        }
+    }
+
+    function toggleCapa3D(tipo, visible) {
+        const vis = visible ? 'visible' : 'none';
+        if (tipo === 'codigos_fijos') {
+            if (map3D.getLayer('layer-codigosfijos-points')) map3D.setLayoutProperty('layer-codigosfijos-points', 'visibility', vis);
+        } else if (tipo === 'manzanas') {
+            if (map3D.getLayer('layer-manzanas-fill')) map3D.setLayoutProperty('layer-manzanas-fill', 'visibility', vis);
+            if (map3D.getLayer('layer-manzanas-line')) map3D.setLayoutProperty('layer-manzanas-line', 'visibility', vis);
+        } else if (tipo === 'lotes') {
+            if (map3D.getLayer('layer-lotes-fill')) map3D.setLayoutProperty('layer-lotes-fill', 'visibility', vis);
+            if (map3D.getLayer('layer-lotes-line')) map3D.setLayoutProperty('layer-lotes-line', 'visibility', vis);
+        } else if (tipo === 'vias') {
+            if (map3D.getLayer('layer-vias-line')) map3D.setLayoutProperty('layer-vias-line', 'visibility', vis);
+        } else if (tipo === 'dimensiones') {
+            // Capa de dimensiones
+            if (map3D.getLayer('layer-manzanas-line')) map3D.setLayoutProperty('layer-manzanas-line', 'line-width', visible ? 2.0 : 1.0);
+        }
+    }
+
+    function limpiarSeleccion3D() {
+        document.getElementById('selFiltroEstado3D').value = "0";
+        filtrarCodigosFijos3D(0);
+        document.getElementById('panelFicha3D').style.display = "none";
+        setModoVisualizacion('3D');
+        map3D.flyTo({ center: [-60.963, -16.377], zoom: 14.4 });
+    }
+
+    function mostrarFicha3D(p, coords) {
+        const panel = document.getElementById('panelFicha3D');
+        const badge = document.getElementById('badgeEstado3D');
+        const lblCod = document.getElementById('lblCodFijo3D');
+        const lblNom = document.getElementById('lblTitular3D');
+        const lblUbi = document.getElementById('lblUbicacion3D');
+        const lblCoords = document.getElementById('lblCoords3D');
+
+        const est = p.estado || 1;
+        const estDesc = p.estadoDesc || (est === 1 ? 'Normal' : (est === 2 ? 'Para Corte' : (est === 3 ? 'Cortado' : 'Baja')));
+        
+        badge.innerText = estDesc;
+        if (est === 1) badge.className = "badge bg-success-subtle text-success";
+        else if (est === 2) badge.className = "badge bg-warning-subtle text-warning";
+        else if (est === 3) badge.className = "badge bg-danger-subtle text-danger";
+        else badge.className = "badge bg-secondary-subtle text-secondary";
+
+        lblCod.innerText = `COD. ${p.codFijo || p.id || '-'}`;
+        lblNom.innerText = p.nombre || 'SIN TITULAR REGISTRADO';
+        lblUbi.innerText = `UV ${p.uv || '-'} · Mz ${p.mza || '-'} · Lote ${p.nroLote || '-'}`;
+        lblCoords.innerText = `${coords[1].toFixed(6)}, ${coords[0].toFixed(6)}`;
+
+        panel.style.display = "block";
+    }
+</script>
+}

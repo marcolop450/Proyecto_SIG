@@ -5,6 +5,12 @@
     var listaUv = ViewBag.ListaUV as List<string> ?? new List<string>();
 }
 
+<style>
+    #mapContainer, .leaflet-container {
+        background-color: #FFFFFF !important;
+    }
+</style>
+
 <div class="d-flex w-100 h-100 position-relative" style="overflow: hidden;">
     <!-- Panel Lateral Izquierdo de Filtros, Capas y Resultados (Estilo Oficial) -->
     <aside id="mapSidebar">
@@ -66,49 +72,100 @@
             <div class="mb-3">
                 <label for="selMapaBase" class="form-label small text-muted mb-1">Mapa Base</label>
                 <select id="selMapaBase" class="form-select form-select-sm" style="background: #FAF9F5; border-color: #CBD5E1;">
-                    <option value="topo" selected>OpenTopoMap</option>
-                    <option value="osm">OpenStreetMap</option>
+                    <option value="topo" selected>OpenTopoMap (Topográfico)</option>
+                    <option value="osm">OpenStreetMap (Calles)</option>
                     <option value="esri">Esri Satelital HD</option>
+                    <option value="blanco">Lienzo Blanco (Sin mapa base / Solo vectores)</option>
                 </select>
             </div>
 
+            <div class="fw-bold small text-muted text-uppercase mb-2 mt-3" style="letter-spacing: 0.5px;">
+                <i class="bi bi-stack me-1 text-primary"></i> Capas Vectoriales
+            </div>
             <div class="form-check mb-2">
                 <input class="form-check-input" type="checkbox" id="chkCodigosFijos" checked />
                 <label class="form-check-label small" for="chkCodigosFijos">
-                    <span class="badge-dot" style="background: #2563EB;"></span> Códigos Fijos
+                    <span class="badge-dot" style="background: #2563EB;"></span> Códigos Fijos (Puntos)
                 </label>
             </div>
             <div class="form-check mb-2">
                 <input class="form-check-input" type="checkbox" id="chkManzanas" checked />
                 <label class="form-check-label small" for="chkManzanas">
-                    <span class="badge-dot" style="background: #10B981;"></span> Manzanas
+                    <span class="badge-dot" style="background: #10B981;"></span> Manzanas (Polígonos)
                 </label>
             </div>
             <div class="form-check mb-2">
                 <input class="form-check-input" type="checkbox" id="chkLotes" checked />
                 <label class="form-check-label small" for="chkLotes">
-                    <span class="badge-dot" style="background: #F59E0B;"></span> Lotes
+                    <span class="badge-dot" style="background: #F59E0B;"></span> Lotes (Catastro)
                 </label>
             </div>
             <div class="form-check mb-1">
                 <input class="form-check-input" type="checkbox" id="chkVias" checked />
                 <label class="form-check-label small" for="chkVias">
-                    <span class="badge-dot" style="background: #64748B;"></span> Vías / Calles
+                    <span class="badge-dot" style="background: #64748B;"></span> Vías / Ejes de Calles
                 </label>
             </div>
         </div>
 
-        <!-- Sección 3: Simbología de Estados -->
+        <!-- Sección 3: Simbología y Filtro por Estados -->
         <div class="p-3 border-bottom" style="background: #FAFAFA;">
-            <div class="fw-bold small text-muted text-uppercase mb-2" style="letter-spacing: 0.5px;">
-                <i class="bi bi-palette me-1 text-primary"></i> Simbología de Estados
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="fw-bold small text-muted text-uppercase" style="letter-spacing: 0.5px;">
+                    <i class="bi bi-funnel me-1 text-primary"></i> Filtro por Estados
+                </div>
+                <div class="small">
+                    <button type="button" class="btn btn-link p-0 text-decoration-none small text-primary fw-semibold" style="font-size: 0.76rem;" onclick="marcarTodosEstados(true)">Todos</button>
+                    <span class="text-muted mx-1">|</span>
+                    <button type="button" class="btn btn-link p-0 text-decoration-none small text-muted" style="font-size: 0.76rem;" onclick="marcarTodosEstados(false)">Ninguno</button>
+                </div>
             </div>
-            <div class="small ps-1" style="font-size: 0.82rem; line-height: 1.6;">
-                <div><span class="badge-dot" style="background: #10B981;"></span> <strong>1 - Normal:</strong> Servicio regular</div>
-                <div><span class="badge-dot" style="background: #F59E0B;"></span> <strong>2 - Para corte:</strong> Mora o pendiente</div>
-                <div><span class="badge-dot" style="background: #EF4444;"></span> <strong>3 - Cortado:</strong> Suspendido</div>
-                <div><span class="badge-dot" style="background: #8B5CF6;"></span> <strong>4 - Baja parcial:</strong> En retiro</div>
-                <div><span class="badge-dot" style="background: #64748B;"></span> <strong>5 - Baja total:</strong> Desactivado</div>
+            <div class="small ps-1 d-flex flex-column gap-1" style="font-size: 0.82rem;">
+                <div class="form-check m-0 d-flex align-items-center justify-content-between">
+                    <div>
+                        <input class="form-check-input chk-filtro-estado" type="checkbox" id="chkEst1" value="1" checked onchange="ejecutarFiltroLateral()" />
+                        <label class="form-check-label ms-1" for="chkEst1">
+                            <span class="badge-dot" style="background: #0D8258;"></span> <strong>1 - Normal:</strong> Regular
+                        </label>
+                    </div>
+                    <span class="badge bg-white text-dark border ms-1 font-monospace" style="font-size: 0.72rem;" id="badgeCountEst1">-</span>
+                </div>
+                <div class="form-check m-0 d-flex align-items-center justify-content-between">
+                    <div>
+                        <input class="form-check-input chk-filtro-estado" type="checkbox" id="chkEst2" value="2" checked onchange="ejecutarFiltroLateral()" />
+                        <label class="form-check-label ms-1" for="chkEst2">
+                            <span class="badge-dot" style="background: #D97706;"></span> <strong>2 - Para corte:</strong> Mora
+                        </label>
+                    </div>
+                    <span class="badge bg-white text-dark border ms-1 font-monospace" style="font-size: 0.72rem;" id="badgeCountEst2">-</span>
+                </div>
+                <div class="form-check m-0 d-flex align-items-center justify-content-between">
+                    <div>
+                        <input class="form-check-input chk-filtro-estado" type="checkbox" id="chkEst3" value="3" checked onchange="ejecutarFiltroLateral()" />
+                        <label class="form-check-label ms-1" for="chkEst3">
+                            <span class="badge-dot" style="background: #DC2626;"></span> <strong>3 - Cortado:</strong> Suspendido
+                        </label>
+                    </div>
+                    <span class="badge bg-white text-dark border ms-1 font-monospace" style="font-size: 0.72rem;" id="badgeCountEst3">-</span>
+                </div>
+                <div class="form-check m-0 d-flex align-items-center justify-content-between">
+                    <div>
+                        <input class="form-check-input chk-filtro-estado" type="checkbox" id="chkEst4" value="4" checked onchange="ejecutarFiltroLateral()" />
+                        <label class="form-check-label ms-1" for="chkEst4">
+                            <span class="badge-dot" style="background: #7C3AED;"></span> <strong>4 - Baja parcial:</strong> Retiro
+                        </label>
+                    </div>
+                    <span class="badge bg-white text-dark border ms-1 font-monospace" style="font-size: 0.72rem;" id="badgeCountEst4">-</span>
+                </div>
+                <div class="form-check m-0 d-flex align-items-center justify-content-between">
+                    <div>
+                        <input class="form-check-input chk-filtro-estado" type="checkbox" id="chkEst5" value="5" checked onchange="ejecutarFiltroLateral()" />
+                        <label class="form-check-label ms-1" for="chkEst5">
+                            <span class="badge-dot" style="background: #475569;"></span> <strong>5 - Baja total:</strong> Inactivo
+                        </label>
+                    </div>
+                    <span class="badge bg-white text-dark border ms-1 font-monospace" style="font-size: 0.72rem;" id="badgeCountEst5">-</span>
+                </div>
             </div>
         </div>
 
@@ -338,6 +395,8 @@
             attribution: 'Tiles &copy; Esri World Imagery'
         });
 
+        baseLayers.blanco = L.layerGroup([]); // Modo Lienzo Blanco (Sin mapa base / Solo vectores)
+
         // OpenTopoMap por defecto tal como en la captura
         currentBaseLayer = baseLayers.topo;
         currentBaseLayer.addTo(map);
@@ -465,6 +524,7 @@
 
                 renderizarCapaCodigosFijos(rawCodigosFijos);
                 renderizarListaCards(rawCodigosFijos);
+                actualizarConteoEstados(rawCodigosFijos);
 
                 // Re-verificar parámetros de URL ahora que los datos ya están en memoria
                 verificarParametrosURL();
@@ -799,9 +859,12 @@
             }
             if (val === 'topo') currentBaseLayer = baseLayers.topo;
             else if (val === 'esri') currentBaseLayer = baseLayers.esri;
+            else if (val === 'blanco') currentBaseLayer = baseLayers.blanco;
             else currentBaseLayer = baseLayers.osm;
 
-            currentBaseLayer.addTo(map);
+            if (val !== 'blanco') {
+                currentBaseLayer.addTo(map);
+            }
         });
 
         // Toggles de Capas
@@ -842,8 +905,19 @@
         const lote = document.getElementById('selFiltroLote').value.trim().toLowerCase();
         const texto = document.getElementById('txtBusquedaPredio').value.trim().toLowerCase();
 
+        // Estados seleccionados en los checkboxes
+        const estadosSeleccionados = [];
+        document.querySelectorAll('.chk-filtro-estado:checked').forEach(c => {
+            estadosSeleccionados.push(parseInt(c.value));
+        });
+
         let filtrados = rawCodigosFijos.filter(item => {
             let ok = true;
+            // Filtro por estado del suministro
+            const itemEstado = parseInt(item.estado) || 1;
+            if (!estadosSeleccionados.includes(itemEstado)) {
+                ok = false;
+            }
             if (mza && !String(item.mza || '').toLowerCase().includes(mza)) ok = false;
             if (lote && !String(item.lote || '').toLowerCase().includes(lote)) ok = false;
             if (texto) {
@@ -878,10 +952,30 @@
         document.getElementById('selFiltroMza').value = "";
         document.getElementById('selFiltroLote').value = "";
         document.getElementById('txtBusquedaPredio').value = "";
+        document.querySelectorAll('.chk-filtro-estado').forEach(c => c.checked = true);
         renderizarCapaCodigosFijos(rawCodigosFijos);
         renderizarListaCards(rawCodigosFijos);
         cerrarFicha();
         restablecerExtensionGeneral();
+    }
+
+    function marcarTodosEstados(marcar) {
+        document.querySelectorAll('.chk-filtro-estado').forEach(c => c.checked = marcar);
+        ejecutarFiltroLateral();
+    }
+
+    function actualizarConteoEstados(items) {
+        if (!items || items.length === 0) return;
+        const c1 = items.filter(x => parseInt(x.estado) === 1).length;
+        const c2 = items.filter(x => parseInt(x.estado) === 2).length;
+        const c3 = items.filter(x => parseInt(x.estado) === 3).length;
+        const c4 = items.filter(x => parseInt(x.estado) === 4).length;
+        const c5 = items.filter(x => parseInt(x.estado) === 5).length;
+        const el1 = document.getElementById('badgeCountEst1'); if (el1) el1.innerText = c1.toLocaleString();
+        const el2 = document.getElementById('badgeCountEst2'); if (el2) el2.innerText = c2.toLocaleString();
+        const el3 = document.getElementById('badgeCountEst3'); if (el3) el3.innerText = c3.toLocaleString();
+        const el4 = document.getElementById('badgeCountEst4'); if (el4) el4.innerText = c4.toLocaleString();
+        const el5 = document.getElementById('badgeCountEst5'); if (el5) el5.innerText = c5.toLocaleString();
     }
 
     function limpiarListaResultados() {
@@ -924,19 +1018,29 @@
             const pLat = lat ? parseFloat(lat) : null;
             const pLon = lon ? parseFloat(lon) : null;
 
-            // Buscar coincidencia exacta por código o proximidad espacial
-            const target = rawCodigosFijos.find(c => {
-                if (codFijo && (String(c.codFijo) === String(codFijo) || String(c.idCodigo) === String(codFijo))) {
-                    return true;
-                }
-                if (pLat !== null && pLon !== null && Math.abs(c.latitud - pLat) < 0.0002 && Math.abs(c.longitud - pLon) < 0.0002) {
-                    return true;
-                }
-                return false;
-            });
+            // Prioridad 1: Coincidencia estricta por Código Fijo (evita colisión con IdCodigo de la base de datos)
+            let target = null;
+            if (codFijo) {
+                target = rawCodigosFijos.find(c => String(c.codFijo || '').trim() === String(codFijo).trim());
+            }
+
+            // Prioridad 2: Si no coincidió por Código Fijo o no vino, buscar por proximidad espacial
+            if (!target && pLat !== null && pLon !== null) {
+                target = rawCodigosFijos.find(c => Math.abs(c.latitud - pLat) < 0.0003 && Math.abs(c.longitud - pLon) < 0.0003);
+            }
+
+            // Prioridad 3: Fallback secundario si era un ID interno de sistema
+            if (!target && codFijo) {
+                target = rawCodigosFijos.find(c => String(c.idCodigo || '').trim() === String(codFijo).trim());
+            }
 
             if (target) {
                 urlParamProcesado = true;
+                // Si el estado del predio está desmarcado, encenderlo para no ocultarlo
+                const chkEst = document.getElementById(`chkEst${target.estado}`);
+                if (chkEst && !chkEst.checked) {
+                    chkEst.checked = true;
+                }
                 document.getElementById('txtBusquedaPredio').value = target.codFijo || target.idCodigo;
                 ejecutarFiltroLateral();
                 seleccionarPredioEnMapa(target);

@@ -1,0 +1,381 @@
+@model VisorDatosSIG.Application.DTOs.MonitoreoRecorridoDto
+@{
+    ViewData["Title"] = "Monitoreo de Personal";
+    var trabajadores = ViewBag.Trabajadores as List<string> ?? new List<string> { "Pedro", "Marco Alejandro" };
+    string fechaSel = ViewBag.Fecha as string ?? "2026-09-26";
+    string trabajadorSel = ViewBag.Trabajador as string ?? "Pedro";
+    string actividadSel = ViewBag.Actividad as string ?? "Corte";
+}
+
+<div class="d-flex flex-column w-100" style="height: calc(100vh - 65px); background: #F4F7F6; overflow: hidden;">
+    <!-- Barra Superior de Filtros Operativos -->
+    <div class="bg-white border-bottom px-3 py-2 shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2" style="z-index: 1010;">
+        <div class="d-flex align-items-center gap-2">
+            <div class="brand-icon-box" style="width: 32px; height: 32px; background: #0F6856; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white;">
+                <i class="bi bi-broadcast"></i>
+            </div>
+            <div>
+                <span class="fw-bold text-uppercase small" style="color: #0F6856; letter-spacing: 0.5px;">CONTROL OPERATIVO</span>
+                <h6 class="fw-bold mb-0 text-dark">Monitoreo de personal en campo</h6>
+            </div>
+        </div>
+
+        <form method="get" asp-action="Personal" class="d-flex flex-wrap align-items-center gap-2 m-0">
+            <!-- Filtro Fecha -->
+            <div class="d-flex align-items-center gap-1">
+                <label for="filtroFecha" class="small text-muted fw-semibold">Fecha:</label>
+                <input type="date" id="filtroFecha" name="fecha" value="@fechaSel" class="form-control form-control-sm" style="width: 140px; border-color: #CBD5E1;" />
+            </div>
+
+            <!-- Filtro Trabajador -->
+            <div class="d-flex align-items-center gap-1">
+                <label for="filtroTrabajador" class="small text-muted fw-semibold">Trabajador:</label>
+                <select id="filtroTrabajador" name="trabajador" class="form-select form-select-sm" style="width: 150px; border-color: #CBD5E1;">
+                    @foreach (var t in trabajadores)
+                    {
+                        if (t == trabajadorSel)
+                        {
+                            <option value="@t" selected>@t</option>
+                        }
+                        else
+                        {
+                            <option value="@t">@t</option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <!-- Filtro Actividad -->
+            <div class="d-flex align-items-center gap-1">
+                <label for="filtroActividad" class="small text-muted fw-semibold">Actividad:</label>
+                <select id="filtroActividad" name="actividad" class="form-select form-select-sm" style="width: 130px; border-color: #CBD5E1;">
+                    <option value="Todas" selected="@(actividadSel == "Todas")">Todas</option>
+                    <option value="Corte" selected="@(actividadSel == "Corte")">Corte</option>
+                    <option value="Reconexión" selected="@(actividadSel == "Reconexión")">Reconexión</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-sm btn-primary d-flex align-items-center gap-1" style="background-color: #0F6856; border-color: #0F6856;">
+                <i class="bi bi-arrow-clockwise"></i> Actualizar
+            </button>
+        </form>
+    </div>
+
+    <!-- Contenido Principal: Sidebar + Mapa -->
+    <div class="d-flex flex-grow-1 position-relative" style="overflow: hidden;">
+        <!-- Panel Lateral Izquierdo: Resumen y Recorridos -->
+        <aside id="sidebarMonitoreo" class="d-flex flex-column bg-white border-end shadow-sm" style="width: 360px; min-width: 320px; z-index: 1000; overflow-y: auto;">
+            <!-- Resumen Superior Oficial -->
+            <div class="p-3 border-bottom" style="background: #FAF9F6;">
+                <div class="fw-bold small text-muted text-uppercase mb-1" style="font-size: 0.72rem;">Resumen de Telemetría</div>
+                <div class="p-2 rounded border" style="background: #FFFFFF; font-size: 0.8rem; line-height: 1.5; color: #1E293B;">
+                    <strong>@Model.TotalRecorridos recorridos</strong> · 
+                    <span class="badge bg-light text-dark border">@Model.TotalPosiciones posiciones</span><br />
+                    <span class="text-muted">Fecha consultada:</span> <strong>@Model.Fecha</strong><br />
+                    <span class="text-muted">Actualización automática:</span> <span class="badge bg-success-subtle text-success">@Model.IntervaloAutoRefreshSeg s</span><br />
+                    <span class="text-muted">Distancia recorrida:</span> <strong style="color: #0F6856;">@Model.DistanciaTotalM.ToString("N0") m</strong> por dbo.Vias
+                </div>
+            </div>
+
+            <!-- Tarjeta de Trabajador Seleccionado -->
+            <div class="p-3 border-bottom">
+                <div class="card p-3 border shadow-sm" style="border-radius: 8px; border-left: 4px solid #0F6856 !important;">
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <div class="fw-bold text-dark fs-6">
+                            <i class="bi bi-person-badge text-primary me-1"></i> @Model.NombreTrabajador
+                        </div>
+                        <span class="badge" style="background: #FEF3C7; color: #78350F; border: 1px solid #FDE68A; font-size: 0.72rem;">
+                            @Model.Actividad
+                        </span>
+                    </div>
+                    <div class="small text-muted mb-2 font-monospace">
+                        @Model.TotalPosiciones puntos registrados
+                    </div>
+                    <div class="small p-2 rounded" style="background: #F8FAFC; border: 1px solid #E2E8F0; font-size: 0.74rem;">
+                        <span class="text-muted">Última posición GPS:</span><br />
+                        <strong class="font-monospace text-dark">@Model.UltimaPosicionFecha</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista de Posiciones y Paradas del Recorrido -->
+            <div class="p-3 flex-grow-1 d-flex flex-column">
+                <div class="fw-bold small text-muted text-uppercase mb-2" style="font-size: 0.72rem;">
+                    Nodos y paradas del recorrido
+                </div>
+                <div id="listaPosicionesTelemetria" class="flex-grow-1 overflow-y-auto" style="max-height: calc(100vh - 460px);">
+                    @for (int i = 0; i < Model.Posiciones.Count; i++)
+                    {
+                        var pos = Model.Posiciones[i];
+                        bool esParada = pos.Velocidad == 0;
+                        <div class="card p-2 mb-2 border-0 shadow-sm telemetria-item" id="item-pos-@i" style="background: @(esParada ? "#FFF7ED" : "#FFFFFF"); border-left: 3px solid @(esParada ? "#F97316" : "#2563EB") !important; cursor: pointer; font-size: 0.78rem;" onclick="saltarAPosicion(@i)">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="badge @(esParada ? "bg-warning text-dark" : "bg-primary text-white")" style="font-size: 0.68rem;">
+                                    @(i + 1)/@Model.TotalPosiciones
+                                </span>
+                                <span class="font-monospace text-muted" style="font-size: 0.72rem;">
+                                    @pos.FechaHora.ToString("HH:mm:ss")
+                                </span>
+                            </div>
+                            <div class="fw-semibold text-truncate @(esParada ? "text-danger" : "text-dark")">
+                                @pos.EstadoOperativo
+                            </div>
+                            <div class="d-flex justify-content-between text-muted mt-1" style="font-size: 0.7rem;">
+                                <span>@pos.Latitud.ToString("0.000000"), @pos.Longitud.ToString("0.000000")</span>
+                                <span class="font-monospace fw-bold">@pos.Velocidad km/h</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </aside>
+
+        <!-- Contenedor del Mapa y Reproductor Inferior -->
+        <div id="mapMonitoreoContainer" class="flex-grow-1 position-relative d-flex flex-column" style="height: 100%;">
+            <!-- Lienzo Leaflet -->
+            <div id="mapMoni" style="width: 100%; height: calc(100% - 68px);"></div>
+
+            <!-- Barra de Reproducción Inferior (Estilo reproductor de video oscuro) -->
+            <div class="px-3 py-2 bg-dark text-white d-flex align-items-center justify-content-between gap-3 shadow-lg" style="height: 68px; background-color: #111827 !important; border-top: 2px solid #0F6856; z-index: 1050;">
+                <!-- Controles Izquierda: Reiniciar, Play/Pause -->
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-light rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 34px; height: 34px;" onclick="reiniciarPlayback()" title="Reiniciar recorrido">
+                        <i class="bi bi-arrow-counterclockwise fs-6"></i>
+                    </button>
+                    <button type="button" id="btnPlayPause" class="btn btn-sm btn-primary rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 38px; height: 38px; background-color: #0F6856; border-color: #0F6856;" onclick="togglePlayPause()" title="Reproducir / Pausar">
+                        <i class="bi bi-play-fill fs-5" id="iconPlayPause"></i>
+                    </button>
+                </div>
+
+                <!-- Barra de Progreso Central (Slider azul) -->
+                <div class="flex-grow-1 d-flex flex-column justify-content-center px-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1 text-white-50 small" style="font-size: 0.72rem;">
+                        <span id="lblPlaybackTiempo">08:30:00</span>
+                        <span id="lblPlaybackPaso">1 / @Model.TotalPosiciones posiciones</span>
+                        <span id="lblPlaybackTiempoFin">08:59:00</span>
+                    </div>
+                    <input type="range" id="sliderProgreso" min="0" max="@(Model.TotalPosiciones - 1)" value="0" step="1" class="form-range" style="cursor: pointer;" oninput="onSliderChange(this.value)" />
+                </div>
+
+                <!-- Selectores de Velocidad y Pausa -->
+                <div class="d-flex align-items-center gap-2">
+                    <select id="selVelocidad" class="form-select form-select-sm bg-dark text-white border-secondary" style="font-size: 0.75rem; width: 68px;" onchange="cambiarVelocidadPlayback(this.value)">
+                        <option value="1">1x</option>
+                        <option value="2">2x</option>
+                        <option value="4">4x</option>
+                    </select>
+
+                    <select id="selPausa" class="form-select form-select-sm bg-dark text-white border-secondary" style="font-size: 0.75rem; width: 95px;" onchange="cambiarPausaParada(this.value)">
+                        <option value="3">Pausa 3 s</option>
+                        <option value="5">Pausa 5 s</option>
+                        <option value="1">Pausa 1 s</option>
+                    </select>
+                </div>
+
+                <!-- Indicador de Estado en Tiempo Real (Derecha) -->
+                <div class="ps-3 border-start border-secondary text-end" style="min-width: 220px;">
+                    <div class="badge px-2 py-1" id="badgeEstadoEnVivo" style="background: #0F6856; font-size: 0.78rem; font-weight: 600;">
+                        1/21 · Inicio de recorrido
+                    </div>
+                    <div class="small text-white-50 mt-1 font-monospace" id="lblVelocidadEnVivo" style="font-size: 0.7rem;">
+                        Vel: 18.5 km/h · Prec: 4.2 m
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const posicionesData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Posiciones));
+    let mapMoni;
+    let markerTecnicoGps;
+    let polylineTrayectoria;
+    let layerNodosParadas;
+    let currentIndex = 0;
+    let isPlaying = false;
+    let playbackTimer = null;
+    let playbackSpeedFactor = 1.0;
+    let pauseSecondsAtStop = 3;
+
+    document.addEventListener("DOMContentLoaded", function () {
+        initMapaMonitoreo();
+    });
+
+    function initMapaMonitoreo() {
+        const startLat = posicionesData.length > 0 ? posicionesData[0].Latitud : -16.379710;
+        const startLon = posicionesData.length > 0 ? posicionesData[0].Longitud : -60.960922;
+
+        mapMoni = L.map('mapMoni', {
+            center: [startLat, startLon],
+            zoom: 16,
+            zoomControl: false
+        });
+
+        L.control.zoom({ position: 'topleft' }).addTo(mapMoni);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap | Monitoreo Telemetría GPS'
+        }).addTo(mapMoni);
+
+        // 1. Trazar la polilínea azul de toda la trayectoria
+        const coordsLine = posicionesData.map(p => [p.Latitud, p.Longitud]);
+        polylineTrayectoria = L.polyline(coordsLine, {
+            color: '#2563EB',
+            weight: 4.5,
+            opacity: 0.85,
+            lineJoin: 'round'
+        }).addTo(mapMoni);
+
+        mapMoni.fitBounds(polylineTrayectoria.getBounds(), { padding: [50, 50] });
+
+        // 2. Nodos naranjas de las paradas/cortes
+        layerNodosParadas = L.featureGroup().addTo(mapMoni);
+        posicionesData.forEach((p, idx) => {
+            if (p.Velocidad === 0 || p.EstadoOperativo.includes("Detenido") || p.EstadoOperativo.includes("Corte")) {
+                const iconOrange = L.divIcon({
+                    className: 'nodo-parada-orange',
+                    html: `<div style="background-color: #F97316; color: white; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 1px 4px rgba(0,0,0,0.4);"></div>`,
+                    iconSize: [14, 14],
+                    iconAnchor: [7, 7]
+                });
+                const m = L.marker([p.Latitud, p.Longitud], { icon: iconOrange })
+                    .bindPopup(`<strong>Parada #${idx + 1}</strong><br>${p.EstadoOperativo}<br>Hora: ${p.FechaHora.substring(11, 19)}`);
+                layerNodosParadas.addLayer(m);
+            }
+        });
+
+        // 3. Marcador circular verde animado que representa la posición del técnico
+        const iconGreenMoving = L.divIcon({
+            className: 'marker-tecnico-moving',
+            html: `<div style="position: relative; width: 26px; height: 26px;">
+                     <div style="position: absolute; inset: -4px; border-radius: 50%; background: rgba(16, 185, 129, 0.35); animation: ping 1.2s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
+                     <div style="position: relative; width: 26px; height: 26px; border-radius: 50%; background: #10B981; border: 2.5px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="bi bi-person-fill" style="font-size: 13px;"></i>
+                     </div>
+                   </div>`,
+            iconSize: [26, 26],
+            iconAnchor: [13, 13]
+        });
+
+        markerTecnicoGps = L.marker([startLat, startLon], { icon: iconGreenMoving, zIndexOffset: 2000 }).addTo(mapMoni);
+
+        // Inicializar display
+        actualizarDisplayEstado(0);
+    }
+
+    function actualizarDisplayEstado(idx) {
+        if (!posicionesData || idx >= posicionesData.length) return;
+        const p = posicionesData[idx];
+
+        // Mover marcador en mapa
+        markerTecnicoGps.setLatLng([p.Latitud, p.Longitud]);
+
+        // Actualizar slider
+        document.getElementById('sliderProgreso').value = idx;
+        document.getElementById('lblPlaybackPaso').innerText = `${idx + 1} / ${posicionesData.length} posiciones`;
+        document.getElementById('lblPlaybackTiempo').innerText = p.FechaHora.substring(11, 19);
+
+        // Actualizar indicador en vivo (derecha)
+        const badge = document.getElementById('badgeEstadoEnVivo');
+        badge.innerText = p.EstadoOperativo;
+        if (p.Velocidad === 0) {
+            badge.style.background = "#D97706"; // Ámbar en parada
+        } else {
+            badge.style.background = "#0F6856"; // Verde en marcha
+        }
+
+        document.getElementById('lblVelocidadEnVivo').innerText = `Vel: ${p.Velocidad} km/h · Prec: ${p.Precision} m`;
+
+        // Resaltar tarjeta en el sidebar
+        document.querySelectorAll('.telemetria-item').forEach(el => el.classList.remove('border-dark', 'bg-light'));
+        const activeCard = document.getElementById(`item-pos-${idx}`);
+        if (activeCard) {
+            activeCard.classList.add('border-dark', 'bg-light');
+            activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }
+
+    function togglePlayPause() {
+        if (isPlaying) {
+            pausarPlayback();
+        } else {
+            iniciarPlayback();
+        }
+    }
+
+    function iniciarPlayback() {
+        if (currentIndex >= posicionesData.length - 1) {
+            currentIndex = 0;
+        }
+        isPlaying = true;
+        document.getElementById('iconPlayPause').className = "bi bi-pause-fill fs-5";
+        avanzarPaso();
+    }
+
+    function pausarPlayback() {
+        isPlaying = false;
+        if (playbackTimer) clearTimeout(playbackTimer);
+        document.getElementById('iconPlayPause').className = "bi bi-play-fill fs-5";
+    }
+
+    function reiniciarPlayback() {
+        pausarPlayback();
+        currentIndex = 0;
+        actualizarDisplayEstado(0);
+        mapMoni.panTo([posicionesData[0].Latitud, posicionesData[0].Longitud]);
+    }
+
+    function avanzarPaso() {
+        if (!isPlaying) return;
+
+        actualizarDisplayEstado(currentIndex);
+
+        if (currentIndex >= posicionesData.length - 1) {
+            pausarPlayback();
+            return;
+        }
+
+        const curPos = posicionesData[currentIndex];
+        currentIndex++;
+
+        // Si la posición actual es parada (Velocidad = 0), respetar el tiempo de pausa configurado
+        let delayMs = 1200 / playbackSpeedFactor;
+        if (curPos.Velocidad === 0) {
+            delayMs = (pauseSecondsAtStop * 1000) / playbackSpeedFactor;
+        }
+
+        playbackTimer = setTimeout(avanzarPaso, delayMs);
+    }
+
+    function onSliderChange(val) {
+        currentIndex = parseInt(val);
+        actualizarDisplayEstado(currentIndex);
+    }
+
+    function saltarAPosicion(idx) {
+        pausarPlayback();
+        currentIndex = idx;
+        actualizarDisplayEstado(currentIndex);
+        const p = posicionesData[idx];
+        mapMoni.panTo([p.Latitud, p.Longitud]);
+    }
+
+    function cambiarVelocidadPlayback(val) {
+        playbackSpeedFactor = parseFloat(val);
+    }
+
+    function cambiarPausaParada(val) {
+        pauseSecondsAtStop = parseInt(val);
+    }
+</script>
+<style>
+    @@keyframes ping {
+        75%, 100% {
+            transform: scale(2.2);
+            opacity: 0;
+        }
+    }
+</style>
+}

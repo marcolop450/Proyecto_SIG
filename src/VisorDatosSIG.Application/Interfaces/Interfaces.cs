@@ -21,3 +21,15 @@ public interface IGeoDataService
     Task<object?> ObtenerDetalleEntidadAsync(string capa, int id);
     Task<bool> CambiarEstadoSuministroAsync(int codFijo, byte nuevoEstado, string usuario, string? motivo);
 }
+
+
+public interface IDijkstraRoutingService
+{
+    Task<RutaCalculadaDto> CalcularRutaOptimaAsync(CalcularRutaRequestDto request);
+    Task<int> GuardarAsignacionAsync(GuardarAsignacionRequestDto request);
+    Task<List<PuntoRutaDto>> ObtenerAsignacionesPendientesAsync(string usuario, string tipoActividad);
+    Task<MonitoreoRecorridoDto> ObtenerMonitoreoPersonalAsync(string? fecha, string? trabajador, string? actividad);
+    Task<bool> RegistrarPosicionGpsAsync(string usuario, double lat, double lon, double velocidad, double rumbo, double precision, string? estado);
+    Task<bool> EjecutarOrdenEnCampoAsync(RegistrarEjecucionOrdenDto dto);
+    Task<DashboardGeneralKpisDto> ObtenerDashboardGeneralKpisAsync();
+}

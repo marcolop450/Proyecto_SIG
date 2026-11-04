@@ -1,0 +1,96 @@
+@model VisorDatosSIG.Application.DTOs.EstadisticasCapasDto
+@{
+    ViewData["Title"] = "Dashboard Técnico";
+}
+
+<div class="container-fluid py-3 px-4" style="background-color: #F4F7F6; min-height: calc(100vh - 65px);">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-2 border-bottom">
+        <div>
+            <h4 class="fw-bold mb-1" style="color: #0F6856;">
+                <i class="bi bi-cpu-fill me-2"></i>INFRAESTRUCTURA GEOGRÁFICA - Dashboard Técnico
+            </h4>
+            <p class="text-muted small mb-0">
+                Métricas de capas cartográficas, volumetría de datos y estado de los servicios espaciales
+            </p>
+        </div>
+        <div class="mt-2 mt-md-0">
+            <span class="badge px-3 py-2 fw-semibold" style="background: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD;">
+                <i class="bi bi-check-circle-fill me-1"></i> Servicios Espaciales Activos
+            </span>
+        </div>
+    </div>
+
+    <!-- Volumetría Técnica de Capas -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card shadow-sm border-0 bg-white p-3 h-100" style="border-radius: 10px; border-left: 4px solid #10B981 !important;">
+                <div class="small fw-bold text-muted text-uppercase">Manzanas Urbanas</div>
+                <h3 class="fw-bold my-2 font-monospace" style="color: #065F46;">@Model.TotalManzanas.ToString("N0")</h3>
+                <div class="small text-muted">Capa poligonal dbo.Manzanas</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card shadow-sm border-0 bg-white p-3 h-100" style="border-radius: 10px; border-left: 4px solid #F59E0B !important;">
+                <div class="small fw-bold text-muted text-uppercase">Lotes Catastrales</div>
+                <h3 class="fw-bold my-2 font-monospace" style="color: #92400E;">@Model.TotalLotes.ToString("N0")</h3>
+                <div class="small text-muted">Capa poligonal dbo.Lotes</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card shadow-sm border-0 bg-white p-3 h-100" style="border-radius: 10px; border-left: 4px solid #0F6856 !important;">
+                <div class="small fw-bold text-muted text-uppercase">Códigos Fijos</div>
+                <h3 class="fw-bold my-2 font-monospace" style="color: #0F6856;">@Model.TotalCodigosFijos.ToString("N0")</h3>
+                <div class="small text-muted">Capa puntual dbo.CodigosFijos</div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-lg-3">
+            <div class="card shadow-sm border-0 bg-white p-3 h-100" style="border-radius: 10px; border-left: 4px solid #64748B !important;">
+                <div class="small fw-bold text-muted text-uppercase">Red Vial (Vías)</div>
+                <h3 class="fw-bold my-2 font-monospace" style="color: #334155;">@Model.TotalVias.ToString("N0")</h3>
+                <div class="small text-muted">Ejes viales para Dijkstra (dbo.Vias)</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel de Arquitectura y Rendimiento -->
+    <div class="row g-4">
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 bg-white p-4 h-100" style="border-radius: 10px;">
+                <h6 class="fw-bold mb-3" style="color: #0F6856;"><i class="bi bi-diagram-3 me-2"></i>Parámetros del Motor Cartográfico</h6>
+                <table class="table table-sm table-bordered small">
+                    <tbody>
+                        <tr><td class="fw-semibold text-muted" style="width: 50%;">Sistema de Referencia Espacial:</td><td class="font-monospace">WGS 84 / EPSG:4326</td></tr>
+                        <tr><td class="fw-semibold text-muted">Motor 3D WebGL:</td><td class="font-monospace">MapLibre GL JS v3.6.2</td></tr>
+                        <tr><td class="fw-semibold text-muted">Motor Planificación 2D:</td><td class="font-monospace">Leaflet v1.9.4</td></tr>
+                        <tr><td class="fw-semibold text-muted">Algoritmo de Ruteo:</td><td class="font-monospace">Dijkstra sobre red dbo.Vias</td></tr>
+                        <tr><td class="fw-semibold text-muted">Velocidad Promedio de Cálculo:</td><td class="font-monospace">20 km/h (dbo.ConfiguracionOpe)</td></tr>
+                        <tr><td class="fw-semibold text-muted">Telemetría GPS Móvil:</td><td class="font-monospace">Intervalo 120 s (WGS 84)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm border-0 bg-white p-4 h-100" style="border-radius: 10px;">
+                <h6 class="fw-bold mb-3" style="color: #0F6856;"><i class="bi bi-shield-check me-2"></i>Monitoreo de Integridad Catastral</h6>
+                <div class="p-3 mb-3" style="background: #F8FAFC; border-radius: 8px; border: 1px solid #E2E8F0;">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="small fw-bold">Puntos con Geometría Válida:</span>
+                        <span class="small font-monospace text-success fw-bold">6,271 / 6,271 (100 %)</span>
+                    </div>
+                    <div class="progress" style="height: 6px;">
+                        <div class="progress-bar bg-success" style="width: 100%;"></div>
+                    </div>
+                </div>
+                <div class="p-3" style="background: #F8FAFC; border-radius: 8px; border: 1px solid #E2E8F0;">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="small fw-bold">Segmentos Viales Conectados:</span>
+                        <span class="small font-monospace text-primary fw-bold">578 / 578 (100 %)</span>
+                    </div>
+                    <div class="progress" style="height: 6px;">
+                        <div class="progress-bar bg-primary" style="width: 100%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

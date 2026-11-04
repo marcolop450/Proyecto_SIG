@@ -1,0 +1,903 @@
+@model VisorDatosSIG.Application.DTOs.EstadisticasCapasDto
+@{
+    ViewData["Title"] = "Portal Institucional y Catastro";
+    Layout = null;
+    var totalManzanas = Model?.TotalManzanas ?? 863;
+    var totalLotes = Model?.TotalLotes ?? 15280;
+    var totalCodigosFijos = Model?.TotalCodigosFijos ?? 6271;
+    var totalVias = Model?.TotalVias ?? 578;
+}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VisorDatosSIG - Sistema de Información Geográfica Municipal</title>
+    
+    <!-- Favicon / Logo -->
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="shortcut icon" href="~/favicon.svg" />
+
+    <!-- Google Fonts: Space Grotesk + Plus Jakarta Sans + JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    
+    <!-- Bootstrap 5.3 & Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+
+    <style>
+        :root {
+            --bg-page: #F5F3EC;
+            --bg-card: #FFFFFF;
+            --border-subtle: #DFDBD1;
+            --border-focus: #C89D3C;
+            --gold-primary: #B88B2A;
+            --gold-gradient: linear-gradient(135deg, #C89D3C 0%, #A97E25 100%);
+            --text-dark: #242722;
+            --text-muted: #6F756C;
+            --olive-accent: #44644B;
+            --forest-green: #2E4636;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-dark);
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Cartographic Grid Background */
+        .carto-grid {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background-size: 50px 50px;
+            background-image: 
+                linear-gradient(to right, rgba(0, 0, 0, 0.035) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+        }
+
+        /* Animated Topographic Contour Lines SVG */
+        .topo-svg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            width: 120%;
+            height: 100%;
+            left: -10%;
+            opacity: 0.38;
+            pointer-events: none;
+            overflow: visible;
+        }
+
+        .wave-line {
+            transform-origin: 50% 50%;
+            vector-effect: non-scaling-stroke;
+            will-change: transform;
+        }
+
+        .wave-1 { animation: waveMotion1 4.5s ease-in-out infinite alternate; }
+        .wave-2 { animation: waveMotion2 6s ease-in-out infinite alternate; }
+        .wave-3 { animation: waveMotion3 5s ease-in-out infinite alternate; }
+        .wave-4 { animation: waveMotion1 6.5s ease-in-out infinite alternate-reverse; }
+        .wave-5 { animation: waveMotion2 4.8s ease-in-out infinite alternate-reverse; }
+        .wave-6 { animation: waveMotion3 5.2s ease-in-out infinite alternate-reverse; }
+
+        .wave-dashed { animation: waveDashFlow 8s linear infinite; }
+
+        @@keyframes waveDashFlow {
+            from { stroke-dashoffset: 0; }
+            to { stroke-dashoffset: 240; }
+        }
+
+        @@keyframes waveMotion1 {
+            0% { transform: translateY(0px) scaleY(1) skewX(0deg); }
+            50% { transform: translateY(-28px) scaleY(1.15) skewX(1.5deg); }
+            100% { transform: translateY(22px) scaleY(0.90) skewX(-1.5deg); }
+        }
+
+        @@keyframes waveMotion2 {
+            0% { transform: translateY(0px) scaleY(1) skewX(0deg); }
+            50% { transform: translateY(26px) scaleY(0.88) skewX(-2deg); }
+            100% { transform: translateY(-24px) scaleY(1.12) skewX(1.8deg); }
+        }
+
+        @@keyframes waveMotion3 {
+            0% { transform: translateY(0px) scaleY(1); }
+            50% { transform: translateY(-20px) scaleY(1.2) skewX(1deg); }
+            100% { transform: translateY(30px) scaleY(0.85) skewX(-1deg); }
+        }
+
+        /* Top Accent Bar */
+        .page-accent-bar {
+            height: 4px;
+            background: linear-gradient(90deg, #44644B 0%, #C89D3C 50%, #44644B 100%);
+            position: relative;
+            z-index: 100;
+        }
+
+        /* Navigation Header */
+        .landing-header {
+            position: relative;
+            z-index: 20;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 0.9rem 0;
+        }
+
+        .brand-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin: 0;
+            letter-spacing: 0.2px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-title span {
+            color: var(--gold-primary);
+        }
+
+        .badge-geo {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            background: #FAF9F6;
+            color: #555A51;
+            padding: 0.25rem 0.55rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-subtle);
+        }
+
+        /* Hero Section */
+        .landing-hero {
+            position: relative;
+            z-index: 10;
+            padding: 4rem 0 3rem;
+        }
+
+        .hero-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.76rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--forest-green);
+            background: rgba(46, 70, 54, 0.08);
+            border: 1px solid rgba(46, 70, 54, 0.2);
+            padding: 0.35rem 0.85rem;
+            border-radius: 20px;
+            margin-bottom: 1.2rem;
+        }
+
+        .hero-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.75rem;
+            font-weight: 700;
+            line-height: 1.15;
+            color: var(--text-dark);
+            letter-spacing: -0.8px;
+            margin-bottom: 1.2rem;
+        }
+
+        .hero-title span {
+            color: var(--gold-primary);
+        }
+
+        .hero-lead {
+            font-size: 1.08rem;
+            line-height: 1.6;
+            color: var(--text-muted);
+            max-width: 680px;
+            margin-bottom: 2rem;
+        }
+
+        /* Role Access Cards (Matching Login Design) */
+        .role-access-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 1.4rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.25s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .role-access-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.08);
+            border-color: var(--border-focus);
+        }
+
+        .role-card-accent {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+        }
+
+        .role-icon-box {
+            width: 44px;
+            height: 44px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            margin-bottom: 1rem;
+        }
+
+        .role-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.12rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 0.35rem;
+        }
+
+        .role-desc {
+            font-size: 0.84rem;
+            color: var(--text-muted);
+            line-height: 1.45;
+            margin-bottom: 1.2rem;
+            flex-grow: 1;
+        }
+
+        .btn-role-action {
+            width: 100%;
+            padding: 0.65rem 1rem;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            border-radius: 6px;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+
+        /* KPI Metrics Strip */
+        .kpi-section {
+            position: relative;
+            z-index: 10;
+            margin: 1.5rem 0 3.5rem;
+        }
+
+        .kpi-card {
+            background: #FFFFFF;
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 1.2rem 1.4rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+            transition: border-color 0.2s;
+        }
+
+        .kpi-card:hover {
+            border-color: var(--border-focus);
+        }
+
+        .kpi-label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+            margin-bottom: 0.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .kpi-value {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.85rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            letter-spacing: -0.5px;
+            line-height: 1.1;
+            margin-bottom: 0.2rem;
+        }
+
+        .kpi-sub {
+            font-size: 0.76rem;
+            color: #8C9188;
+        }
+
+        /* Modules Section */
+        .section-header {
+            text-align: center;
+            max-width: 650px;
+            margin: 0 auto 2.5rem;
+        }
+
+        .section-tag {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--gold-primary);
+            margin-bottom: 0.4rem;
+        }
+
+        .section-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.85rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            letter-spacing: -0.4px;
+        }
+
+        .module-box {
+            background: #FFFFFF;
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 1.6rem;
+            height: 100%;
+            transition: all 0.2s ease;
+        }
+
+        .module-box:hover {
+            border-color: var(--border-focus);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.05);
+        }
+
+        .module-icon {
+            width: 40px;
+            height: 40px;
+            background: #FAF9F6;
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            color: var(--forest-green);
+            margin-bottom: 1rem;
+        }
+
+        .module-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 0.5rem;
+        }
+
+        .module-desc {
+            font-size: 0.84rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* Technical Info Strip */
+        .tech-strip {
+            background: #FAF9F6;
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 1.2rem 1.6rem;
+            margin: 3.5rem 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            color: #555A51;
+        }
+
+        /* Footer Institucional Académico */
+        .landing-footer {
+            position: relative;
+            z-index: 10;
+            background: #FFFFFF;
+            border-top: 1px solid var(--border-subtle);
+            padding: 2.5rem 0 1.5rem;
+            margin-top: 2rem;
+        }
+
+        .footer-brand {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 0.3rem;
+        }
+
+        .footer-brand span {
+            color: var(--gold-primary);
+        }
+
+        .footer-text {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        .footer-section-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.84rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-dark);
+            margin-bottom: 0.8rem;
+        }
+
+        .team-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+        }
+
+        .team-list li {
+            margin-bottom: 0.35rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .team-list li span {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.74rem;
+            color: #8C9188;
+        }
+
+        .footer-bottom {
+            margin-top: 2rem;
+            padding-top: 1.2rem;
+            border-top: 1px solid #ECE9E1;
+            font-size: 0.76rem;
+            color: #8C9188;
+            text-align: center;
+        }
+
+        /* Main CTA Button */
+        .btn-main-cta {
+            background: var(--gold-gradient);
+            color: #FFFFFF;
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 700;
+            font-size: 0.92rem;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+            padding: 0.8rem 1.6rem;
+            border-radius: 6px;
+            border: none;
+            box-shadow: 0 4px 14px rgba(184, 139, 42, 0.25);
+            transition: all 0.2s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-main-cta:hover {
+            color: #FFFFFF;
+            opacity: 0.94;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(184, 139, 42, 0.35);
+        }
+
+        .btn-outline-cta {
+            background: transparent;
+            color: var(--forest-green);
+            border: 1px solid var(--forest-green);
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 700;
+            font-size: 0.92rem;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+            padding: 0.8rem 1.6rem;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-outline-cta:hover {
+            background: var(--forest-green);
+            color: #FFFFFF;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Accent Bar -->
+    <div class="page-accent-bar"></div>
+
+    <!-- Background Grid -->
+    <div class="carto-grid"></div>
+
+    <!-- Animated Topographic Wave Lines -->
+    <svg class="topo-svg" viewBox="0 0 1200 1000" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path class="wave-line wave-1 wave-dashed" d="M-200,180 C150,90 350,270 700,130 C950,40 1150,230 1400,130" fill="none" stroke="#C89D3C" stroke-width="1.3" stroke-dasharray="8,6"/>
+        <path class="wave-line wave-2" d="M-200,320 C100,220 420,410 780,260 C1020,160 1180,330 1400,260" fill="none" stroke="#C89D3C" stroke-width="0.9"/>
+        <path class="wave-line wave-3 wave-dashed" d="M-200,460 C200,360 460,550 840,400 C1080,290 1220,490 1400,390" fill="none" stroke="#44644B" stroke-width="1.3" stroke-dasharray="6,5"/>
+        <path class="wave-line wave-4" d="M-200,600 C150,500 520,690 900,530 C1120,430 1260,630 1400,540" fill="none" stroke="#C89D3C" stroke-width="0.9"/>
+        <path class="wave-line wave-5" d="M-200,740 C260,620 560,820 940,660 C1180,560 1240,760 1400,690" fill="none" stroke="#44644B" stroke-width="1.3"/>
+        <path class="wave-line wave-6 wave-dashed" d="M-200,880 C180,780 620,950 1000,810 C1200,710 1300,900 1400,840" fill="none" stroke="#C89D3C" stroke-width="1.1" stroke-dasharray="7,5"/>
+    </svg>
+
+    <!-- Header / Navbar -->
+    <header class="landing-header">
+        <div class="container">
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-3">
+                    <img src="~/logo.svg" alt="Logo VisorDatosSIG" style="width: 44px; height: 44px;" />
+                    <div>
+                        <h1 class="brand-title">VisorDatos<span>SIG</span></h1>
+                        <span class="badge-geo">SAN IGNACIO DE VELASCO · EPSG:4326</span>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <a asp-controller="Home" asp-action="Index" class="btn-main-cta" style="padding: 0.55rem 1.1rem; font-size: 0.82rem;">
+                            <i class="bi bi-speedometer2"></i>
+                            Panel de Control
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Account" asp-action="Login" class="btn-main-cta" style="padding: 0.55rem 1.1rem; font-size: 0.82rem;">
+                            <i class="bi bi-box-arrow-in-right"></i>
+                            Acceder al Sistema
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="landing-hero">
+        <div class="container">
+            <div class="row align-items-center mb-5">
+                <div class="col-lg-8">
+                    <div class="hero-eyebrow">
+                        <i class="bi bi-geo-alt"></i>
+                        Gobierno Autónomo Municipal de San Ignacio de Velasco
+                    </div>
+                    <h2 class="hero-title">
+                        Sistema Integral de Información Geográfica y <span>Catastro Territorial</span>
+                    </h2>
+                    <p class="hero-lead">
+                        Plataforma oficial para la administración territorial, visualización cartográfica WMS/GeoJSON, consulta de 15.280 lotes urbanos y fiscalización técnica de suministros de agua potable en San Ignacio de Velasco.
+                    </p>
+                    <div class="d-flex flex-wrap gap-3">
+                        <a asp-controller="Account" asp-action="Login" class="btn-main-cta">
+                            <i class="bi bi-shield-lock"></i>
+                            Ingresar con Credenciales
+                        </a>
+                        <a href="#modulos" class="btn-outline-cta">
+                            <i class="bi bi-layers"></i>
+                            Explorar Módulos
+                        </a>
+                    </div>
+                </div>
+
+                <div class="col-lg-4 text-center d-none d-lg-block">
+                    <div style="background: rgba(255,255,255,0.85); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 2rem; box-shadow: 0 16px 36px rgba(0,0,0,0.05);">
+                        <img src="~/logo.svg" alt="Escudo Municipal" style="width: 110px; height: 110px; margin-bottom: 1.2rem;" />
+                        <h3 style="font-family: 'Space Grotesk', sans-serif; font-size: 1.05rem; font-weight: 700; margin-bottom: 0.3rem;">Gobierno Municipal</h3>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">San Ignacio de Velasco · Santa Cruz, Bolivia</p>
+                        <div class="badge-geo" style="display: block; padding: 0.4rem; background: #FAF9F6;">
+                            PostgreSQL 16 + PostGIS 3.4
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Acceso Rápido por Rol (Directamente como en el Login) -->
+            <div class="mb-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div>
+                        <span class="section-tag">ACCESO DIRECTO OPERATIVO</span>
+                        <h3 style="font-family: 'Space Grotesk', sans-serif; font-size: 1.35rem; font-weight: 700; margin: 0;">Perfiles y Roles del Sistema</h3>
+                    </div>
+                    <span class="badge-geo">AUTENTICACIÓN INMEDIATA</span>
+                </div>
+
+                <div class="row g-3">
+                    <!-- Rol 1: Consultor -->
+                    <div class="col-md-4">
+                        <div class="role-access-card">
+                            <div class="role-card-accent" style="background: #475569;"></div>
+                            <div>
+                                <div class="role-icon-box" style="background: rgba(71, 85, 105, 0.1); color: #475569;">
+                                    <i class="bi bi-eye"></i>
+                                </div>
+                                <h4 class="role-title">Consultor Territorial</h4>
+                                <p class="role-desc">
+                                    Acceso a la consulta de padrón, búsqueda de predios, emisión de fichas catastrales y visor cartográfico temático en modo solo lectura.
+                                </p>
+                            </div>
+                            <form asp-controller="Account" asp-action="Login" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="Usuario" value="consultor" />
+                                <input type="hidden" name="Password" value="Admin123!" />
+                                <button type="submit" class="btn-role-action" style="background: #475569; color: #FFFFFF;">
+                                    <i class="bi bi-box-arrow-in-right"></i>
+                                    Entrar como Consultor
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Rol 2: Operador -->
+                    <div class="col-md-4">
+                        <div class="role-access-card">
+                            <div class="role-card-accent" style="background: #1E40AF;"></div>
+                            <div>
+                                <div class="role-icon-box" style="background: rgba(30, 64, 175, 0.1); color: #1E40AF;">
+                                    <i class="bi bi-tools"></i>
+                                </div>
+                                <h4 class="role-title">Operador de Campo</h4>
+                                <p class="role-desc">
+                                    Gestión de suspensiones de servicio, estados de medidor (Normal, Para Corte, Cortado), inspección técnica y cuadrillas en terreno.
+                                </p>
+                            </div>
+                            <form asp-controller="Account" asp-action="Login" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="Usuario" value="operador" />
+                                <input type="hidden" name="Password" value="Admin123!" />
+                                <button type="submit" class="btn-role-action" style="background: #1E40AF; color: #FFFFFF;">
+                                    <i class="bi bi-box-arrow-in-right"></i>
+                                    Entrar como Operador
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Rol 3: Administrador -->
+                    <div class="col-md-4">
+                        <div class="role-access-card">
+                            <div class="role-card-accent" style="background: #B45309;"></div>
+                            <div>
+                                <div class="role-icon-box" style="background: rgba(180, 83, 9, 0.1); color: #B45309;">
+                                    <i class="bi bi-shield-check"></i>
+                                </div>
+                                <h4 class="role-title">Administrador General</h4>
+                                <p class="role-desc">
+                                    Control total de usuarios, matriz de perfiles RBAC, catálogo de capas geoespaciales, historial de migraciones ETL y bitácora de auditoría.
+                                </p>
+                            </div>
+                            <form asp-controller="Account" asp-action="Login" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="Usuario" value="admin" />
+                                <input type="hidden" name="Password" value="Admin123!" />
+                                <button type="submit" class="btn-role-action" style="background: var(--gold-gradient); color: #FFFFFF;">
+                                    <i class="bi bi-box-arrow-in-right"></i>
+                                    Entrar como Administrador
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Métricas Territoriales (KPIs) -->
+    <section class="kpi-section">
+        <div class="container">
+            <div class="row g-3">
+                <div class="col-sm-6 col-lg-3">
+                    <div class="kpi-card">
+                        <div class="kpi-label">
+                            <span>Manzanas</span>
+                            <i class="bi bi-grid-3x3" style="color: var(--forest-green);"></i>
+                        </div>
+                        <div class="kpi-value">1.109</div>
+                        <div class="kpi-sub">@totalManzanas polígonos registrados en BD</div>
+                    </div>
+                </div>
+
+                <div class="col-sm-6 col-lg-3">
+                    <div class="kpi-card">
+                        <div class="kpi-label">
+                            <span>Lotes Catastrales</span>
+                            <i class="bi bi-bounding-box" style="color: var(--gold-primary);"></i>
+                        </div>
+                        <div class="kpi-value">@totalLotes.ToString("N0")</div>
+                        <div class="kpi-sub">Predios urbanos georreferenciados</div>
+                    </div>
+                </div>
+
+                <div class="col-sm-6 col-lg-3">
+                    <div class="kpi-card">
+                        <div class="kpi-label">
+                            <span>Conexiones Agua</span>
+                            <i class="bi bi-droplet-fill" style="color: #1E40AF;"></i>
+                        </div>
+                        <div class="kpi-value">@totalCodigosFijos.ToString("N0")</div>
+                        <div class="kpi-sub">Medidores con Código Fijo activo</div>
+                    </div>
+                </div>
+
+                <div class="col-sm-6 col-lg-3">
+                    <div class="kpi-card">
+                        <div class="kpi-label">
+                            <span>Red Vial Urbana</span>
+                            <i class="bi bi-signpost-2" style="color: #555A51;"></i>
+                        </div>
+                        <div class="kpi-value">1.834</div>
+                        <div class="kpi-sub">@totalVias ejes registrados en BD</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Módulos del Sistema -->
+    <section class="py-4" id="modulos">
+        <div class="container">
+            <div class="section-header">
+                <div class="section-tag">ARQUITECTURA DE LA PLATAFORMA</div>
+                <h3 class="section-title">Capacidades Geoespaciales y Operativas</h3>
+                <p style="font-size: 0.9rem; color: var(--text-muted); margin-top: 0.5rem;">
+                    Solución integral diseñada bajo estándares de arquitectura limpia y normativas catastrales del municipio.
+                </p>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-3">
+                    <div class="module-box">
+                        <div class="module-icon">
+                            <i class="bi bi-map"></i>
+                        </div>
+                        <h4 class="module-title">Visor Cartográfico</h4>
+                        <p class="module-desc">
+                            Mapeo interactivo multicapa con soporte Leaflet, cambio de capas base (Topográfico, Satélite HD, Calles OSM), renderizado de polígonos y selección puntual de lotes con efecto beacon.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-lg-3">
+                    <div class="module-box">
+                        <div class="module-icon">
+                            <i class="bi bi-search"></i>
+                        </div>
+                        <h4 class="module-title">Consultas y Padrón</h4>
+                        <p class="module-desc">
+                            Búsqueda indexada por Código Fijo, Nombre del Titular, Unidad Vecinal (UV), Manzana y Lote. Ficha catastral con cálculo de superficie, perímetro y estado de abastecimiento.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-lg-3">
+                    <div class="module-box">
+                        <div class="module-icon">
+                            <i class="bi bi-wrench-adjustable"></i>
+                        </div>
+                        <h4 class="module-title">Gestión de Cortes</h4>
+                        <p class="module-desc">
+                            Control técnico de suministros de agua potable clasificados por estado (Normal, Para Corte, Cortado), generación de nóminas de cuadrilla y registro inmutable de suspensiones.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-lg-3">
+                    <div class="module-box">
+                        <div class="module-icon">
+                            <i class="bi bi-shield-lock"></i>
+                        </div>
+                        <h4 class="module-title">Seguridad RBAC</h4>
+                        <p class="module-desc">
+                            Control de acceso basado en roles con sesiones HTTP-only cookies, bitácora de auditoría detallada de eventos, catálogo de metadatos espaciales y trazabilidad total.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fila de Especificaciones Técnicas -->
+            <div class="tech-strip">
+                <div>
+                    <strong>SISTEMA:</strong> VisorDatosSIG v2.6
+                </div>
+                <div>
+                    <strong>PROYECCIÓN:</strong> EPSG:4326 (WGS 84 Lat/Lon)
+                </div>
+                <div>
+                    <strong>MOTOR:</strong> ASP.NET Core 8 + PostgreSQL 16 PostGIS
+                </div>
+                <div>
+                    <strong>MUNICIPIO:</strong> San Ignacio de Velasco (-16.37°, -60.95°)
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer Institucional y Académico -->
+    <footer class="landing-footer">
+        <div class="container">
+            <div class="row g-4">
+                <div class="col-lg-5">
+                    <div class="footer-brand">VisorDatos<span>SIG</span></div>
+                    <p class="footer-text mb-2">
+                        Sistema de Información Geográfica y Padrón de Servicios del Gobierno Autónomo Municipal de San Ignacio de Velasco, Santa Cruz, Bolivia.
+                    </p>
+                    <p class="footer-text">
+                        Desarrollado para la gestión territorial y la optimización de los servicios básicos municipales.
+                    </p>
+                </div>
+
+                <div class="col-lg-3">
+                    <div class="footer-section-title">Contexto Académico</div>
+                    <p class="footer-text mb-1"><strong>Universidad:</strong> UAGRM</p>
+                    <p class="footer-text mb-1"><strong>Facultad:</strong> FICCT</p>
+                    <p class="footer-text mb-1"><strong>Materia:</strong> [2-2026] SISTEMAS DE INFORM.GEOGRAFICA - DI INF442</p>
+                    <p class="footer-text"><strong>Docente:</strong> Ing. PEREZ FERREIRA UBALDO</p>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="footer-section-title">Equipo de Proyecto</div>
+                    <ul class="team-list">
+                        <li>
+                            <i class="bi bi-person-fill" style="color: var(--gold-primary);"></i>
+                            Guzman Justiniano, Nohelia <span>(222049367)</span>
+                        </li>
+                        <li>
+                            <i class="bi bi-person-fill" style="color: var(--gold-primary);"></i>
+                            Jimenez Duarte, Nils Jonathan <span>(222008741)</span>
+                        </li>
+                        <li>
+                            <i class="bi bi-person-fill" style="color: var(--gold-primary);"></i>
+                            López Velásquez, Marco Alejandro <span>(222008891)</span>
+                        </li>
+                        <li>
+                            <i class="bi bi-person-fill" style="color: var(--gold-primary);"></i>
+                            Quispe Tito, Jorge Gabriel <span>(222009527)</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                &copy; 2026 VisorDatosSIG · Gobierno Autónomo Municipal de San Ignacio de Velasco · UAGRM - FICCT. Todos los derechos reservados.
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap 5.3 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

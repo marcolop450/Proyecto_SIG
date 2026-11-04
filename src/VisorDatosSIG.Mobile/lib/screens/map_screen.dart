@@ -21,11 +21,19 @@ class _MapScreenState extends State<MapScreen> {
   LatLng _center = const LatLng(-16.377, -60.963);
   int _estadoSeleccionado = 0; // 0=Todos, 1=Normal, 2=Para Corte, 3=Cortado
 
+  // Estilo de capa base (igual que la web: topo, esri, osm)
+  String _capaBase = 'topo'; // Por defecto topográfico como en la web
+  bool _mostrarPuntosSuministro = true;
+  bool _soloSeleccionado = false;
+  Inmueble? _selectedItem;
+
   @override
   void initState() {
     super.initState();
+    _selectedItem = widget.selectedInmueble;
     if (widget.targetLocation != null) {
       _center = widget.targetLocation!;
+      _soloSeleccionado = true; // Por defecto aislar el predio buscado para no confundirlo
     }
     _cargarPuntos();
   }
@@ -33,16 +41,226 @@ class _MapScreenState extends State<MapScreen> {
   Future<void> _cargarPuntos() async {
     setState(() => _loading = true);
     final items = await ApiService.buscarInmuebles(tipoPredio: 'CON_SUMINISTRO');
+    if (!mounted) return;
+
+    final List<Inmueble> puntos = items.where((i) => i.latitud != null && i.longitud != null).take(200).toList();
+
+    // Asegurar que el predio seleccionado siempre esté en la lista, incluso si es baldío o no estaba en los primeros 200
+    if (_selectedItem != null && _selectedItem!.latitud != null && _selectedItem!.longitud != null) {
+      final exists = puntos.any((p) =>
+          (p.codFijo != null && p.codFijo == _selectedItem!.codFijo) ||
+          (p.idLote > 0 && p.idLote == _selectedItem!.idLote));
+      if (!exists) {
+        puntos.insert(0, _selectedItem!);
+      }
+    }
+
     setState(() {
-      _inmuebles = items.where((i) => i.latitud != null && i.longitud != null).take(150).toList();
+      _inmuebles = puntos;
       _loading = false;
     });
 
-    if (widget.selectedInmueble != null) {
+    if (widget.targetLocation != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _mostrarFichaTecnica(widget.selectedInmueble!);
+        _mapController.move(widget.targetLocation!, 17.5);
       });
     }
+  }
+
+  String _getUrlTemplate() {
+    switch (_capaBase) {
+      case 'esri':
+        return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+      case 'osm':
+        return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+      case 'topo':
+      default:
+        return 'https://tile.opentopomap.org/{z}/{x}/{y}.png';
+    }
+  }
+
+  void _abrirSelectorCapas() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (modalCtx, setModalState) {
+            return SafeArea(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(context).size.height * 0.85,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCD8CC),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                  const SizedBox(height: 14),
+                  const Row(
+                    children: [
+                      Icon(Icons.layers, size: 20, color: Color(0xFF2E4636)),
+                      SizedBox(width: 8),
+                      Text(
+                        'Capas del Mapa (Estilo Web)',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C2D2A)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Seleccione la cartografía base para visualizar el territorio de San Ignacio de Velasco.',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF6B6E67)),
+                  ),
+                  const Divider(height: 20),
+
+                  // Opción 1: Topográfico
+                  _buildCapaRadio(
+                    titulo: 'Topográfico (OpenTopoMap)',
+                    subtitulo: 'Curvas de nivel, relieve y vegetación (Predeterminado Web)',
+                    valor: 'topo',
+                    icono: Icons.terrain,
+                    setModalState: setModalState,
+                  ),
+
+                  // Opción 2: Satelital HD
+                  _buildCapaRadio(
+                    titulo: 'Satélite HD (Esri World Imagery)',
+                    subtitulo: 'Ortofoto aérea de alta resolución satelital',
+                    valor: 'esri',
+                    icono: Icons.satellite_alt,
+                    setModalState: setModalState,
+                  ),
+
+                  // Opción 3: OpenStreetMap
+                  _buildCapaRadio(
+                    titulo: 'Calles Urbano (OpenStreetMap)',
+                    subtitulo: 'Trazado vial, nomenclatura urbana y manzanas',
+                    valor: 'osm',
+                    icono: Icons.map,
+                    setModalState: setModalState,
+                  ),
+
+                  const Divider(height: 20),
+
+                  // Capas Temáticas
+                  SwitchListTile(
+                    title: const Text('Mostrar Puntos de Suministro', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    subtitle: const Text('Medidores de agua georreferenciados', style: TextStyle(fontSize: 11, color: Color(0xFF6B6E67))),
+                    value: _mostrarPuntosSuministro,
+                    activeThumbColor: const Color(0xFF2E4636),
+                    contentPadding: EdgeInsets.zero,
+                    onChanged: (val) {
+                      setModalState(() => _mostrarPuntosSuministro = val);
+                      setState(() => _mostrarPuntosSuministro = val);
+                    },
+                  ),
+
+                  if (_selectedItem != null) ...[
+                    SwitchListTile(
+                      title: const Text('Aislar solo predio seleccionado', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                      subtitle: const Text('Oculta los demás puntos para máxima claridad', style: TextStyle(fontSize: 11, color: Color(0xFF6B6E67))),
+                      value: _soloSeleccionado,
+                      activeThumbColor: const Color(0xFF2E4636),
+                      contentPadding: EdgeInsets.zero,
+                      onChanged: (val) {
+                        setModalState(() => _soloSeleccionado = val);
+                        setState(() => _soloSeleccionado = val);
+                      },
+                    ),
+                  ],
+
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2E4636),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                      ),
+                      child: const Text('Aplicar Cambios'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  },
+);
+}
+
+
+  Widget _buildCapaRadio({
+    required String titulo,
+    required String subtitulo,
+    required String valor,
+    required IconData icono,
+    required StateSetter setModalState,
+  }) {
+    final selected = _capaBase == valor;
+    return InkWell(
+      onTap: () {
+        setModalState(() => _capaBase = valor);
+        setState(() => _capaBase = valor);
+      },
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF2E4636).withValues(alpha: 0.08) : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: selected ? const Color(0xFF2E4636) : const Color(0xFFE5E2D8)),
+        ),
+        child: Row(
+          children: [
+            Icon(icono, color: selected ? const Color(0xFF2E4636) : const Color(0xFF6B6E67), size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titulo,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                      color: selected ? const Color(0xFF2E4636) : const Color(0xFF2C2D2A),
+                    ),
+                  ),
+                  Text(subtitulo, style: const TextStyle(fontSize: 10, color: Color(0xFF6B6E67))),
+                ],
+              ),
+            ),
+            if (selected)
+              const Icon(Icons.check_circle, color: Color(0xFF2E4636), size: 18)
+            else
+              const Icon(Icons.radio_button_unchecked, color: Color(0xFFC9C5B9), size: 18),
+          ],
+        ),
+      ),
+    );
   }
 
   void _mostrarFichaTecnica(Inmueble item) {
@@ -50,54 +268,79 @@ class _MapScreenState extends State<MapScreen> {
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) {
+        final canModify = ApiService.isAdmin || ApiService.isOperador;
+
         return Padding(
           padding: const EdgeInsets.all(20.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCD8CC),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    item.tieneSuministro
-                        ? 'Código Fijo: ${item.codFijo}'
-                        : 'Lote Catastral (Sin Medidor)',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF2C2D2A),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: item.tieneSuministro
-                          ? const Color(0xFF5E7A4A).withValues(alpha: 0.15)
-                          : const Color(0xFFC89D3C).withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
+                  Expanded(
                     child: Text(
-                      item.estadoDesc,
-                      style: TextStyle(
-                        fontSize: 11,
+                      item.tieneSuministro
+                          ? 'CÓDIGO FIJO: ${item.codFijo}'
+                          : 'PREDIO CATASTRAL: LOTE ${item.lote}',
+                      style: const TextStyle(
+                        fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: item.tieneSuministro
-                            ? const Color(0xFF5E7A4A)
-                            : const Color(0xFF8A6510),
+                        color: Color(0xFF2C2D2A),
                       ),
                     ),
                   ),
+                  _buildEstadoBadge(item.estado, item.estadoDesc, item.tieneSuministro),
                 ],
               ),
               const Divider(height: 20),
               _buildFilaInfo('Titular / Predio:', item.nombre),
-              _buildFilaInfo('Ubicación:', 'UV: ${item.uv} | Manzana: ${item.mza} | Lote: ${item.lote}'),
-              _buildFilaInfo('Coordenadas:', 'Lat: ${item.latitud?.toStringAsFixed(6)}, Lon: ${item.longitud?.toStringAsFixed(6)}'),
-              const SizedBox(height: 12),
+              _buildFilaInfo('Ubicación:', 'UV: ${item.uv} · Manzana: ${item.mza} · Lote: ${item.lote}'),
+              _buildFilaInfo(
+                'Coordenadas:',
+                item.latitud != null && item.longitud != null
+                    ? '${item.latitud!.toStringAsFixed(6)}, ${item.longitud!.toStringAsFixed(6)}'
+                    : 'Sin georreferencia',
+              ),
+              if (item.fechaCambioEstado != null)
+                _buildFilaInfo('Último Cambio:', item.fechaCambioEstado!),
+              const SizedBox(height: 16),
+              if (!canModify) ...[
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFAF9F5),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: const Color(0xFFDCD8CC)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.lock_outline, size: 14, color: Color(0xFF6B6E67)),
+                      SizedBox(width: 6),
+                      Text(
+                        'Modo Consulta: Solo lectura para rol Consultor.',
+                        style: TextStyle(fontSize: 11, color: Color(0xFF6B6E67)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -109,6 +352,7 @@ class _MapScreenState extends State<MapScreen> {
                     foregroundColor: const Color(0xFF4B4E47),
                     elevation: 0,
                     side: const BorderSide(color: Color(0xFFC9C5B9)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                 ),
               ),
@@ -116,6 +360,43 @@ class _MapScreenState extends State<MapScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildEstadoBadge(int estado, String desc, bool tieneSuministro) {
+    Color bg;
+    Color fg;
+
+    if (!tieneSuministro) {
+      bg = const Color(0xFFE5E7EB);
+      fg = const Color(0xFF4B5563);
+    } else {
+      switch (estado) {
+        case 1:
+          bg = const Color(0xFFD1FAE5);
+          fg = const Color(0xFF065F46);
+          break;
+        case 2:
+          bg = const Color(0xFFFEF3C7);
+          fg = const Color(0xFF92400E);
+          break;
+        case 3:
+          bg = const Color(0xFFFEE2E2);
+          fg = const Color(0xFF991B1B);
+          break;
+        default:
+          bg = const Color(0xFFE5E7EB);
+          fg = const Color(0xFF374151);
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+      child: Text(
+        desc,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: fg),
+      ),
     );
   }
 
@@ -169,12 +450,143 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Determinar marcadores a mostrar
+    final List<Marker> markers = [];
+
+    final target = _selectedItem;
+    final bool hasTarget = target != null && target.latitud != null && target.longitud != null;
+
+    if (_mostrarPuntosSuministro) {
+      if (!_soloSeleccionado) {
+        // Mostrar puntos generales
+        for (final item in _inmuebles) {
+          if (_estadoSeleccionado != 0 && item.estado != _estadoSeleccionado) continue;
+
+          // Si es el target, lo dibujaremos de forma destacada después
+          if (hasTarget &&
+              item.latitud == target.latitud &&
+              item.longitud == target.longitud) {
+            continue;
+          }
+
+          markers.add(
+            Marker(
+              point: LatLng(item.latitud!, item.longitud!),
+              width: 22,
+              height: 22,
+              child: GestureDetector(
+                onTap: () => _mostrarFichaTecnica(item),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: item.estado == 2
+                        ? const Color(0xFFC27D38)
+                        : item.estado == 3
+                            ? const Color(0xFFB84A39)
+                            : const Color(0xFF5E7A4A),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black26, blurRadius: 3),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+      }
+    }
+
+    // SI HAY UN PREDIO SELECCIONADO, DIBUJAR EL PIN DESTACADO CON GLOW Y LLAMADA
+    if (hasTarget) {
+      markers.add(
+        Marker(
+          point: LatLng(target.latitud!, target.longitud!),
+          width: 160,
+          height: 85,
+          alignment: Alignment.topCenter,
+          child: GestureDetector(
+            onTap: () => _mostrarFichaTecnica(target),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Etiqueta flotante superior
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E293B), // Dark slate
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 2)),
+                    ],
+                  ),
+                  child: Text(
+                    target.tieneSuministro
+                        ? 'Cód: ${target.codFijo} · ${target.nombre}'
+                        : 'PREDIO: Lote ${target.lote} (Mz. ${target.mza})',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(height: 2),
+
+                // Icono de Pin Gigante Rojo/Dorado
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Anillo de brillo/beacon
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDC2626).withValues(alpha: 0.25),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const Icon(
+                      Icons.location_on,
+                      color: Color(0xFFDC2626),
+                      size: 38,
+                      shadows: [
+                        Shadow(color: Colors.black45, blurRadius: 6, offset: Offset(0, 3)),
+                      ],
+                    ),
+                    const Positioned(
+                      top: 6,
+                      child: Icon(
+                        Icons.circle,
+                        color: Colors.white,
+                        size: 10,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Visor Cartográfico'),
+        title: Text(
+          _selectedItem != null ? 'Ubicación de Predio' : 'Visor Cartográfico',
+        ),
         backgroundColor: const Color(0xFF2E4636),
         foregroundColor: Colors.white,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.layers_outlined),
+            tooltip: 'Cambiar capa / estilo de mapa',
+            onPressed: _abrirSelectorCapas,
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _cargarPuntos,
@@ -188,45 +600,22 @@ class _MapScreenState extends State<MapScreen> {
             mapController: _mapController,
             options: MapOptions(
               initialCenter: _center,
-              initialZoom: 14.5,
+              initialZoom: _selectedItem != null ? 17.5 : 14.5,
               minZoom: 10,
               maxZoom: 19,
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                key: ValueKey(_capaBase),
+                urlTemplate: _getUrlTemplate(),
                 userAgentPackageName: 'com.uagrm.visordatossig',
+                maxZoom: _capaBase == 'topo' ? 17 : 19,
               ),
-              MarkerLayer(
-                markers: _inmuebles
-                    .where((item) => _estadoSeleccionado == 0 || item.estado == _estadoSeleccionado)
-                    .map((item) {
-                  return Marker(
-                    point: LatLng(item.latitud!, item.longitud!),
-                    width: 24,
-                    height: 24,
-                    child: GestureDetector(
-                      onTap: () => _mostrarFichaTecnica(item),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: item.estado == 2
-                              ? const Color(0xFFC27D38)
-                              : item.estado == 3
-                                  ? const Color(0xFFB84A39)
-                                  : const Color(0xFF5E7A4A),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1.5),
-                          boxShadow: const [
-                            BoxShadow(color: Colors.black26, blurRadius: 3),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
+              MarkerLayer(markers: markers),
             ],
           ),
+
+          // Barra Superior de Filtros
           Positioned(
             top: 10,
             left: 10,
@@ -235,6 +624,40 @@ class _MapScreenState extends State<MapScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
+                  if (_selectedItem != null) ...[
+                    GestureDetector(
+                      onTap: () => setState(() => _soloSeleccionado = !_soloSeleccionado),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: _soloSeleccionado ? const Color(0xFFDC2626) : Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFDC2626), width: 1.5),
+                          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2, offset: Offset(0, 1))],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _soloSeleccionado ? Icons.filter_center_focus : Icons.scatter_plot,
+                              size: 14,
+                              color: _soloSeleccionado ? Colors.white : const Color(0xFFDC2626),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _soloSeleccionado ? 'Solo este lote' : 'Ver todos',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: _soloSeleccionado ? Colors.white : const Color(0xFFDC2626),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   _buildFiltroChip('Todos', 0, const Color(0xFF2E4636)),
                   const SizedBox(width: 6),
                   _buildFiltroChip('Normal', 1, const Color(0xFF5E7A4A)),
@@ -246,9 +669,42 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
           ),
+
+          // Indicador de Capa Activa (Topográfico / Satelital / Calles)
+          Positioned(
+            top: 48,
+            left: 10,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _capaBase == 'esri'
+                        ? Icons.satellite_alt
+                        : (_capaBase == 'topo' ? Icons.terrain : Icons.map),
+                    color: Colors.white,
+                    size: 13,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    _capaBase == 'esri'
+                        ? 'Satélite HD'
+                        : (_capaBase == 'topo' ? 'OpenTopoMap (Relieve)' : 'OpenStreetMap'),
+                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
           if (_loading)
             Positioned(
-              top: 55,
+              top: 75,
               left: 10,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -267,12 +723,117 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
             ),
+
+          // TARJETA INFORMATIVA FLOTANTE INFERIOR DEL LOTE SELECCIONADO
+          if (_selectedItem != null)
+            Positioned(
+              bottom: 16,
+              left: 14,
+              right: 70,
+              child: Card(
+                elevation: 4,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: Color(0xFFDC2626), width: 1.2),
+                ),
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(12.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _selectedItem!.displayTitle,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF2C2D2A),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          _buildEstadoBadge(
+                            _selectedItem!.estado,
+                            _selectedItem!.estadoDesc,
+                            _selectedItem!.tieneSuministro,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'UV: ${_selectedItem!.uv} · Manzana: ${_selectedItem!.mza} · Lote: ${_selectedItem!.lote}',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF6B6E67)),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () => _mostrarFichaTecnica(_selectedItem!),
+                              icon: const Icon(Icons.info_outline, size: 14),
+                              label: const Text('Ficha Detallada', style: TextStyle(fontSize: 11)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF2E4636),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: const Icon(Icons.my_location, size: 20, color: Color(0xFF2E4636)),
+                            tooltip: 'Re-centrar en este lote',
+                            onPressed: () {
+                              if (_selectedItem!.latitud != null && _selectedItem!.longitud != null) {
+                                _mapController.move(
+                                  LatLng(_selectedItem!.latitud!, _selectedItem!.longitud!),
+                                  18.0,
+                                );
+                              }
+                            },
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 18, color: Color(0xFF8C9086)),
+                            tooltip: 'Descartar selección',
+                            onPressed: () {
+                              setState(() {
+                                _selectedItem = null;
+                                _soloSeleccionado = false;
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+          // Botones Flotantes de Control (Capas, Zoom In, Zoom Out, Reset)
           Positioned(
             bottom: 20,
             right: 15,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Botón selector de estilo de mapa (Igual a la Web)
+                FloatingActionButton.small(
+                  heroTag: 'btnLayers',
+                  backgroundColor: const Color(0xFF2E4636),
+                  foregroundColor: Colors.white,
+                  tooltip: 'Cambiar estilo de mapa',
+                  onPressed: _abrirSelectorCapas,
+                  child: const Icon(Icons.layers),
+                ),
+                const SizedBox(height: 10),
                 FloatingActionButton.small(
                   heroTag: 'btnZoomIn',
                   backgroundColor: Colors.white,
@@ -295,8 +856,8 @@ class _MapScreenState extends State<MapScreen> {
                 const SizedBox(height: 6),
                 FloatingActionButton.small(
                   heroTag: 'btnReset',
-                  backgroundColor: const Color(0xFF2E4636),
-                  foregroundColor: Colors.white,
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF2E4636),
                   onPressed: () {
                     _mapController.move(const LatLng(-16.377, -60.963), 14.5);
                   },

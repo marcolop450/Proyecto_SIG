@@ -35,3 +35,4 @@ Desktop.ini
 .flutter-plugins-dependencies
 .packages
 build/
+*.apk

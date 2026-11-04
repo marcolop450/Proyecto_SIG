@@ -7,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Inyección de dependencias de la solución limpia
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IGeoDataService, GeoDataService>();
+builder.Services.AddScoped<IDijkstraRoutingService, DijkstraRoutingService>();
 
 // Autenticación por Cookies según pliego (RF-SEG-01 / RF-SEG-04)
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

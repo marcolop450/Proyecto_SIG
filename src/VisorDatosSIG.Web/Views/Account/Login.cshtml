@@ -421,13 +421,22 @@
     <div class="login-card">
         <div class="card-accent-bar"></div>
 
-        <div class="card-header-custom">
-            <img src="~/logo.svg" alt="VisorDatosSIG Logo" style="width: 58px; height: 58px; margin: 0 auto 0.9rem; display: block;" />
-            <h1 class="brand-title">VisorDatos<span>SIG</span></h1>
-            <p class="brand-subtitle">Catastro y Territorio Municipal</p>
+        <div class="card-header-custom" style="background: linear-gradient(135deg, #0F6856 0%, #136F63 100%); color: white; padding: 1.5rem 2rem 1.2rem;">
+            <div style="width: 48px; height: 48px; margin: 0 auto 0.6rem; background: rgba(255,255,255,0.2); border-radius: 10px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,0.3);">
+                <i class="bi bi-grid-3x3-gap-fill text-white fs-3"></i>
+            </div>
+            <h1 class="brand-title text-white mb-0" style="font-size: 1.35rem; letter-spacing: -0.3px;">GeoConsulta</h1>
+            <p class="brand-subtitle text-white-50 mb-0" style="font-size: 0.8rem; font-weight: 500;">Visor Catastral</p>
         </div>
 
         <div class="card-body-custom">
+            <div class="mb-3 text-center">
+                <h5 class="fw-bold mb-1 text-dark">Bienvenido</h5>
+                <p class="text-muted small mb-0" style="font-size: 0.8rem;">
+                    Ingrese sus credenciales para consultar la información territorial
+                </p>
+            </div>
+
             @if (!ViewData.ModelState.IsValid)
             {
                 <div class="alert-error-custom">
@@ -446,8 +455,8 @@
                         Usuario
                     </label>
                     <div class="input-group-custom">
-                        <span class="input-icon"><i class="bi bi-person-badge"></i></span>
-                        <input asp-for="Usuario" id="inputUsuario" class="form-control-custom" placeholder="Ej. consultor, operador o admin" autofocus required autocomplete="username" />
+                        <span class="input-icon" style="color: #0F6856;"><i class="bi bi-person-badge"></i></span>
+                        <input asp-for="Usuario" id="inputUsuario" class="form-control-custom" placeholder="ejemplo: admin" autofocus required autocomplete="username" />
                     </div>
                 </div>
 
@@ -457,7 +466,7 @@
                         Contraseña
                     </label>
                     <div class="input-group-custom">
-                        <span class="input-icon"><i class="bi bi-shield-lock"></i></span>
+                        <span class="input-icon" style="color: #0F6856;"><i class="bi bi-shield-lock"></i></span>
                         <input asp-for="Password" id="inputPassword" type="password" class="form-control-custom" placeholder="••••••••••••" required autocomplete="current-password" />
                         <button type="button" class="btn-toggle-pwd" id="btnTogglePassword" title="Mostrar/Ocultar" tabindex="-1">
                             <i class="bi bi-eye" id="iconEye"></i>
@@ -465,34 +474,34 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn-submit" id="btnIngresar">
+                <button type="submit" class="btn-submit" id="btnIngresar" style="background: linear-gradient(135deg, #0F6856 0%, #136F63 100%); box-shadow: 0 4px 12px rgba(15, 104, 86, 0.3);">
                     <i class="bi bi-box-arrow-in-right"></i>
-                    <span>Ingresar</span>
+                    <span>Ingresar al visor</span>
                 </button>
             </form>
 
             <div class="roles-section">
-                <div class="roles-label">Carga Rápida de Perfiles</div>
+                <div class="roles-label">Acceso Directo por Rol</div>
                 <div class="roles-pills">
-                    <div class="role-pill" onclick="cargarCredenciales('consultor', 'Admin123!')" title="Consultor (Solo Lectura, Consultas, CSV)">
-                        <i class="bi bi-search"></i>
-                        <span>Consultor</span>
-                    </div>
-                    <div class="role-pill" onclick="cargarCredenciales('operador', 'Admin123!')" title="Operador (Actualización de Suministros)">
-                        <i class="bi bi-pencil-square"></i>
-                        <span>Operador</span>
-                    </div>
-                    <div class="role-pill" onclick="cargarCredenciales('admin', 'Admin123!')" title="Administrador (Total)">
-                        <i class="bi bi-shield-check"></i>
+                    <div class="role-pill" onclick="cargarCredenciales('admin', 'Admin123!')" title="Administrador del Sistema">
+                        <i class="bi bi-shield-check text-primary"></i>
                         <span>Admin</span>
+                    </div>
+                    <div class="role-pill" onclick="cargarCredenciales('Pedro', 'Admin123!')" title="Operador de Campo / Cortador">
+                        <i class="bi bi-scissors text-danger"></i>
+                        <span>Cortador</span>
+                    </div>
+                    <div class="role-pill" onclick="cargarCredenciales('Juan', 'Admin123!')" title="Lecturador / Reconector">
+                        <i class="bi bi-arrow-repeat text-success"></i>
+                        <span>Reconector</span>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="card-footer-custom">
-            <i class="bi bi-shield-lock" style="color: var(--gold-primary);"></i>
-            <span>SAN IGNACIO DE VELASCO • GOBIERNO MUNICIPAL</span>
+        <div class="card-footer-custom" style="background: #F8FAFC; border-top: 1px solid #E2E8F0; color: #64748B;">
+            <i class="bi bi-lock-fill" style="color: #0F6856;"></i>
+            <span>Acceso restringido · Solo consulta</span>
         </div>
     </div>
 
