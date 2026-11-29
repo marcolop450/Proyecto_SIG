@@ -154,6 +154,10 @@
     {
         var currentController = ViewContext.RouteData.Values["Controller"]?.ToString() ?? "";
         var currentAction = ViewContext.RouteData.Values["Action"]?.ToString() ?? "";
+        bool isAdmin = User.IsInRole("Administrador");
+        bool isOperador = User.IsInRole("Operador");
+        bool canPlanificar = isAdmin || isOperador;
+        bool canEjecutar = canPlanificar || User.IsInRole("Cortador") || User.IsInRole("Lecturador");
 
         <!-- Barra Superior Horizontal Oficial (Top Navbar) -->
         <header class="navbar-sig">
@@ -182,52 +186,58 @@
                             <i class="bi bi-speedometer2"></i> Dashboard
                         </a>
                         <ul class="dropdown-menu dropdown-menu-sig shadow">
-                            <li><a class="dropdown-item" asp-controller="Dashboard" asp-action="Tecnico"><i class="bi bi-cpu me-1 text-primary"></i> Dashboard Técnico</a></li>
+                            @if (canPlanificar)
+                            {
+                                <li><a class="dropdown-item" asp-controller="Dashboard" asp-action="Tecnico"><i class="bi bi-cpu me-1 text-primary"></i> Dashboard Técnico</a></li>
+                            }
                             <li><a class="dropdown-item" asp-controller="Dashboard" asp-action="General"><i class="bi bi-bar-chart-fill me-1 text-success"></i> Ver Dashboard General</a></li>
                             <li><hr class="dropdown-divider my-1"></li>
                             <li><a class="dropdown-item" asp-controller="Mapa" asp-action="Index"><i class="bi bi-map me-1 text-info"></i> Visualización General</a></li>
                         </ul>
                     </div>
 
-                    <!-- 2. Menú Asignaciones -->
-                    <div class="dropdown">
-                        <a class="nav-link-sig dropdown-toggle @(currentController == "Asignaciones" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-check2-square"></i> Asignaciones
-                        </a>
-                        <ul class="dropdown-menu dropdown-menu-sig shadow">
-                            <li><a class="dropdown-item" asp-controller="Asignaciones" asp-action="Lecturacion"><i class="bi bi-journal-text me-1 text-muted"></i> Asignación de Lecturación</a></li>
-                            <li><a class="dropdown-item" asp-controller="Asignaciones" asp-action="Cortes"><i class="bi bi-scissors me-1 text-danger"></i> Asignación de Cortes</a></li>
-                            <li><a class="dropdown-item" asp-controller="Asignaciones" asp-action="Reconexiones"><i class="bi bi-arrow-repeat me-1 text-success"></i> Asignación de Reconexión</a></li>
-                            <li><hr class="dropdown-divider my-1"></li>
-                            <li><a class="dropdown-item" asp-controller="Asignaciones" asp-action="OrdenTrabajo"><i class="bi bi-briefcase me-1 text-primary"></i> Asignación de Orden de Trabajo</a></li>
-                        </ul>
-                    </div>
+                    @if (canPlanificar)
+                    {
+                        <!-- 2. Menú Asignaciones -->
+                        <div class="dropdown">
+                            <a class="nav-link-sig dropdown-toggle @(currentController == "Asignaciones" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-check2-square"></i> Asignaciones
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-sig shadow">
+                                <li><a class="dropdown-item" asp-controller="Asignaciones" asp-action="Cortes"><i class="bi bi-scissors me-1 text-danger"></i> Asignación de Cortes</a></li>
+                                <li><a class="dropdown-item" asp-controller="Asignaciones" asp-action="Reconexiones"><i class="bi bi-arrow-repeat me-1 text-success"></i> Asignación de Reconexión</a></li>
+                            </ul>
+                        </div>
+                    }
 
-                    <!-- 3. Menú Ejecución -->
-                    <div class="dropdown">
-                        <a class="nav-link-sig dropdown-toggle @(currentController == "Ejecucion" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-play-circle"></i> Ejecución
-                        </a>
-                        <ul class="dropdown-menu dropdown-menu-sig shadow">
-                            <li><a class="dropdown-item text-muted" href="javascript:void(0)"><i class="bi bi-journal-check me-1"></i> Ejecución de Lecturación</a></li>
-                            <li><a class="dropdown-item" asp-controller="Ejecucion" asp-action="Cortes"><i class="bi bi-scissors me-1 text-danger"></i> Ejecución de Cortes</a></li>
-                            <li><a class="dropdown-item" asp-controller="Ejecucion" asp-action="Reconexiones"><i class="bi bi-arrow-repeat me-1 text-success"></i> Ejecución de Reconexión</a></li>
-                            <li><hr class="dropdown-divider my-1"></li>
-                            <li><a class="dropdown-item text-muted" href="javascript:void(0)"><i class="bi bi-briefcase me-1"></i> Ejecución de Orden de Trabajo</a></li>
-                        </ul>
-                    </div>
+                    @if (canEjecutar)
+                    {
+                        <!-- 3. Menú Ejecución -->
+                        <div class="dropdown">
+                            <a class="nav-link-sig dropdown-toggle @(currentController == "Ejecucion" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-play-circle"></i> Ejecución
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-sig shadow">
+                                <li><a class="dropdown-item" asp-controller="Ejecucion" asp-action="Cortes"><i class="bi bi-scissors me-1 text-danger"></i> Ejecución de Cortes</a></li>
+                                <li><a class="dropdown-item" asp-controller="Ejecucion" asp-action="Reconexiones"><i class="bi bi-arrow-repeat me-1 text-success"></i> Ejecución de Reconexión</a></li>
+                            </ul>
+                        </div>
+                    }
 
-                    <!-- 4. Menú Monitoreo -->
-                    <div class="dropdown">
-                        <a class="nav-link-sig dropdown-toggle @(currentController == "Monitoreo" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-broadcast"></i> Monitoreo
-                        </a>
-                        <ul class="dropdown-menu dropdown-menu-sig shadow">
-                            <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal"><i class="bi bi-geo-alt-fill me-1 text-primary"></i> Monitoreo de personal</a></li>
-                            <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal" asp-route-actividad="Corte"><i class="bi bi-scissors me-1 text-warning"></i> Monitoreo de Cortes</a></li>
-                            <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal" asp-route-actividad="Reconexión"><i class="bi bi-arrow-repeat me-1 text-success"></i> Monitoreo de Reconexión</a></li>
-                        </ul>
-                    </div>
+                    @if (canPlanificar)
+                    {
+                        <!-- 4. Menú Monitoreo -->
+                        <div class="dropdown">
+                            <a class="nav-link-sig dropdown-toggle @(currentController == "Monitoreo" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-broadcast"></i> Monitoreo
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-sig shadow">
+                                <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal"><i class="bi bi-geo-alt-fill me-1 text-primary"></i> Monitoreo de personal</a></li>
+                                <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal" asp-route-actividad="Corte"><i class="bi bi-scissors me-1 text-warning"></i> Monitoreo de Cortes</a></li>
+                                <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal" asp-route-actividad="Reconexión"><i class="bi bi-arrow-repeat me-1 text-success"></i> Monitoreo de Reconexión</a></li>
+                            </ul>
+                        </div>
+                    }
 
                     <!-- 5. Menú Información Geográfica -->
                     <div class="dropdown">
@@ -237,10 +247,13 @@
                         <ul class="dropdown-menu dropdown-menu-sig shadow">
                             <li><a class="dropdown-item" asp-controller="Mapa3D" asp-action="Index"><i class="bi bi-box me-1 text-primary"></i> Visor Catastral 3D (WebGL)</a></li>
                             <li><a class="dropdown-item" asp-controller="Consultas" asp-action="Index"><i class="bi bi-search me-1 text-secondary"></i> Consultas Catastrales</a></li>
-                            <li><hr class="dropdown-divider my-1"></li>
-                            <li><a class="dropdown-item" asp-controller="Admin" asp-action="CatalogoCapas"><i class="bi bi-stack me-1 text-success"></i> Catálogo de Capas</a></li>
-                            <li><a class="dropdown-item" asp-controller="Admin" asp-action="Usuarios"><i class="bi bi-people me-1 text-info"></i> Usuarios y Permisos</a></li>
-                            <li><a class="dropdown-item" asp-controller="Admin" asp-action="Bitacora"><i class="bi bi-journal-text me-1 text-dark"></i> Bitácora del Sistema</a></li>
+                            @if (isAdmin)
+                            {
+                                <li><hr class="dropdown-divider my-1"></li>
+                                <li><a class="dropdown-item" asp-controller="Admin" asp-action="CatalogoCapas"><i class="bi bi-stack me-1 text-success"></i> Catálogo de Capas</a></li>
+                                <li><a class="dropdown-item" asp-controller="Admin" asp-action="Usuarios"><i class="bi bi-people me-1 text-info"></i> Usuarios y Permisos</a></li>
+                                <li><a class="dropdown-item" asp-controller="Admin" asp-action="Bitacora"><i class="bi bi-journal-text me-1 text-dark"></i> Bitácora del Sistema</a></li>
+                            }
                         </ul>
                     </div>
                 </nav>
@@ -254,10 +267,10 @@
                     </div>
                     <div>
                         <div class="text-white small fw-bold font-monospace" style="line-height: 1.1;">
-                            @(User.Identity?.Name ?? "admin")
+                            @(User.Identity?.Name ?? "usuario")
                         </div>
                         <div class="text-white-50 small" style="font-size: 0.7rem;">
-                            @(string.Join(", ", User.FindAll(ClaimTypes.Role).Select(c => c.Value)) != "" ? string.Join(", ", User.FindAll(ClaimTypes.Role).Select(c => c.Value)) : "Administrador")
+                            @(string.Join(", ", User.FindAll(ClaimTypes.Role).Select(c => c.Value)) != "" ? string.Join(", ", User.FindAll(ClaimTypes.Role).Select(c => c.Value)) : "Consultor")
                         </div>
                     </div>
                 </div>
@@ -281,7 +294,7 @@
                     </div>
                     <div>
                         <h6 class="offcanvas-title fw-bold m-0 text-white" id="offcanvasNavSigLabel">GeoIT Operaciones</h6>
-                        <small class="text-white-50" style="font-size: 0.72rem;">Visor Geográfico</small>
+                        <small class="text-white-50" style="font-size: 0.72rem;">@(User.Identity?.Name) · @(string.Join(", ", User.FindAll(ClaimTypes.Role).Select(c => c.Value)))</small>
                     </div>
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
@@ -289,12 +302,31 @@
             <div class="offcanvas-body p-3">
                 <div class="list-group list-group-flush small">
                     <a asp-controller="Dashboard" asp-action="General" class="list-group-item list-group-item-action py-2"><i class="bi bi-bar-chart-fill me-2 text-success"></i> Ver Dashboard General</a>
+                    @if (canPlanificar)
+                    {
+                        <a asp-controller="Dashboard" asp-action="Tecnico" class="list-group-item list-group-item-action py-2"><i class="bi bi-cpu me-2 text-primary"></i> Dashboard Técnico</a>
+                    }
                     <a asp-controller="Mapa" asp-action="Index" class="list-group-item list-group-item-action py-2"><i class="bi bi-map me-2 text-info"></i> Visualización General</a>
                     <a asp-controller="Mapa3D" asp-action="Index" class="list-group-item list-group-item-action py-2"><i class="bi bi-box me-2 text-primary"></i> Visor Catastral 3D (WebGL)</a>
-                    <a asp-controller="Asignaciones" asp-action="Cortes" class="list-group-item list-group-item-action py-2"><i class="bi bi-scissors me-2 text-danger"></i> Asignación de Cortes</a>
-                    <a asp-controller="Asignaciones" asp-action="Reconexiones" class="list-group-item list-group-item-action py-2"><i class="bi bi-arrow-repeat me-2 text-success"></i> Asignación de Reconexión</a>
-                    <a asp-controller="Monitoreo" asp-action="Personal" class="list-group-item list-group-item-action py-2"><i class="bi bi-broadcast me-2 text-primary"></i> Monitoreo de personal</a>
                     <a asp-controller="Consultas" asp-action="Index" class="list-group-item list-group-item-action py-2"><i class="bi bi-search me-2 text-secondary"></i> Consultas Catastrales</a>
+                    @if (canPlanificar)
+                    {
+                        <a asp-controller="Asignaciones" asp-action="Cortes" class="list-group-item list-group-item-action py-2"><i class="bi bi-scissors me-2 text-danger"></i> Asignación de Cortes</a>
+                        <a asp-controller="Asignaciones" asp-action="Reconexiones" class="list-group-item list-group-item-action py-2"><i class="bi bi-arrow-repeat me-2 text-success"></i> Asignación de Reconexión</a>
+                        <a asp-controller="Monitoreo" asp-action="Personal" class="list-group-item list-group-item-action py-2"><i class="bi bi-broadcast me-2 text-primary"></i> Monitoreo de personal</a>
+                    }
+                    @if (canEjecutar)
+                    {
+                        <a asp-controller="Ejecucion" asp-action="Cortes" class="list-group-item list-group-item-action py-2"><i class="bi bi-play-circle me-2 text-danger"></i> Ejecución de Cortes</a>
+                        <a asp-controller="Ejecucion" asp-action="Reconexiones" class="list-group-item list-group-item-action py-2"><i class="bi bi-play-circle me-2 text-success"></i> Ejecución de Reconexión</a>
+                    }
+                    @if (isAdmin)
+                    {
+                        <div class="dropdown-divider my-2"></div>
+                        <a asp-controller="Admin" asp-action="CatalogoCapas" class="list-group-item list-group-item-action py-2"><i class="bi bi-stack me-2 text-success"></i> Catálogo de Capas</a>
+                        <a asp-controller="Admin" asp-action="Usuarios" class="list-group-item list-group-item-action py-2"><i class="bi bi-people me-2 text-info"></i> Usuarios y Permisos</a>
+                        <a asp-controller="Admin" asp-action="Bitacora" class="list-group-item list-group-item-action py-2"><i class="bi bi-journal-text me-2 text-dark"></i> Bitácora del Sistema</a>
+                    }
                 </div>
             </div>
         </div>

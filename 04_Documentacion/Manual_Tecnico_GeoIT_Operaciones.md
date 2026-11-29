@@ -304,4 +304,6 @@ classDiagram
 
 ## 7. SEGURIDAD Y VALIDACION ANTI-FRAUDE GEOGRAFICO
 
-Para evitar que los trabajadores reporten incidencias falsas desde ubicaciones remotas (como "casa cerrada" o "perro bravo"), la aplicacion movil exige obligatoriamente la adquisicion de coordenadas GPS satelitales en el predio. El backend valida que la distancia entre el dispositivo y el medidor registrado no exceda el radio de tolerancia configurado (150 metros) antes de permitir el guardado.
+Para evitar que los trabajadores reporten incidencias falsas desde ubicaciones remotas (como "casa cerrada" o "perro bravo"), tanto la aplicacion movil (`geolocator`) como el backend (`EjecutarOrdenEnCampoAsync` en `DijkstraRoutingService`) exigen obligatoriamente la adquisicion de coordenadas GPS satelitales en el predio. El servidor valida que la distancia Haversine entre el dispositivo y el medidor registrado no exceda el radio de tolerancia configurado en `dbo.ConfiguracionOpe` (`RadioToleranciaGpsM = 150` metros), rechazando con HTTP 400 cualquier envio fuera de rango.
+
+Los endpoints administrativos (`/api/admin/usuarios`, `/api/admin/roles`, `/api/admin/bitacora`) y de despacho/ejecucion (`/api/asignaciones/guardar`, `/api/ordenes/ejecutar`, `/api/suministros/cambiar-estado`) estan protegidos mediante autorizacion basada en roles (`[Authorize]`).

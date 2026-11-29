@@ -17,18 +17,18 @@ public class AsignacionesController : Controller
     [HttpGet]
     [Route("Asignaciones/Cortes")]
     [Route("AsigCortes.aspx")]
-    public IActionResult Cortes()
+    public async Task<IActionResult> Cortes()
     {
-        ViewBag.Tecnicos = new List<string> { "Marco Alejandro", "Pedro", "Juan", "admin" };
+        ViewBag.Tecnicos = await _routingService.ObtenerTecnicosActivosAsync();
         return View();
     }
 
     [HttpGet]
     [Route("Asignaciones/Reconexiones")]
     [Route("AsigReconexion.aspx")]
-    public IActionResult Reconexiones()
+    public async Task<IActionResult> Reconexiones()
     {
-        ViewBag.Tecnicos = new List<string> { "Pedro", "Marco Alejandro", "Juan", "admin" };
+        ViewBag.Tecnicos = await _routingService.ObtenerTecnicosActivosAsync();
         return View();
     }
 

@@ -99,6 +99,7 @@ public class CalcularRutaRequestDto
 
 public class PuntoRutaDto
 {
+    public int IdDetalle { get; set; }
     public int OrdenSecuencia { get; set; }
     public int? IdCodigo { get; set; }
     public int? CodFijo { get; set; }

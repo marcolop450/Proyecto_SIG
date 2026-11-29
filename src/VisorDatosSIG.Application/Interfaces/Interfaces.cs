@@ -32,4 +32,5 @@ public interface IDijkstraRoutingService
     Task<bool> RegistrarPosicionGpsAsync(string usuario, double lat, double lon, double velocidad, double rumbo, double precision, string? estado);
     Task<bool> EjecutarOrdenEnCampoAsync(RegistrarEjecucionOrdenDto dto);
     Task<DashboardGeneralKpisDto> ObtenerDashboardGeneralKpisAsync();
+    Task<List<string>> ObtenerTecnicosActivosAsync();
 }

@@ -194,14 +194,20 @@ public class DijkstraRoutingService : IDijkstraRoutingService
         if (!string.IsNullOrWhiteSpace(request.UsuarioTecnico))
         {
             string sqlPendientes = @"
-                SELECT d.IdCodigo, d.CodFijo, d.NombreTitular AS Nombre, d.DestinoLat AS Latitud, d.DestinoLon AS Longitud, 2 AS Estado
+                SELECT d.IdDetalle, d.IdCodigo, d.CodFijo, d.NombreTitular AS Nombre, d.DestinoLat AS Latitud, d.DestinoLon AS Longitud, @EstadoReq AS Estado
                 FROM dbo.DetalleAsignacion d
                 INNER JOIN dbo.Asignaciones a ON a.IdAsignacion = d.IdAsignacion
                 INNER JOIN dbo.Usuarios u ON u.IdUsuario = a.IdUsuario
-                WHERE u.Login = @Usuario AND d.EstadoOrden = N'Pendiente'
+                WHERE (u.Login = @Usuario OR u.Nombre = @Usuario)
+                  AND a.TipoActividad = @TipoActividad
+                  AND d.EstadoOrden = N'Pendiente'
                 ORDER BY d.OrdenSecuencia;";
 
-            var pendientes = (await conn.QueryAsync<dynamic>(sqlPendientes, new { Usuario = request.UsuarioTecnico })).ToList();
+            var pendientes = (await conn.QueryAsync<dynamic>(sqlPendientes, new {
+                Usuario = request.UsuarioTecnico,
+                TipoActividad = request.TipoActividad,
+                EstadoReq = estadoRequerido
+            })).ToList();
             if (pendientes.Any())
             {
                 // Combinar sin duplicar
@@ -219,6 +225,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
 
         // 3. Optimización con Dijkstra (Nearest Neighbor sobre la red vial dbo.Vias)
         var unvisited = medidores.Select((m, idx) => new TargetPoint {
+            IdDetalle = ((IDictionary<string, object>)m).ContainsKey("IdDetalle") && m.IdDetalle != null ? (int)m.IdDetalle : 0,
             IdCodigo = (int?)m.IdCodigo,
             CodFijo = (int?)m.CodFijo,
             Nombre = (string?)m.Nombre ?? "TITULAR REGISTRADO",
@@ -275,6 +282,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             }
 
             puntosOrdenados.Add(new PuntoRutaDto {
+                IdDetalle = chosen.IdDetalle,
                 OrdenSecuencia = orden++,
                 IdCodigo = chosen.IdCodigo,
                 CodFijo = chosen.CodFijo,
@@ -510,6 +518,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
 
         const string sql = @"
             SELECT 
+                d.IdDetalle,
                 d.OrdenSecuencia,
                 d.IdCodigo,
                 d.CodFijo,
@@ -555,7 +564,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             FROM dbo.SeguimientoGPS s
             INNER JOIN dbo.Usuarios u ON u.IdUsuario = s.IdUsuario
             LEFT JOIN dbo.DetalleAsignacion d ON d.IdDetalle = s.IdDetalleActual
-            WHERE (u.Login = @Trabajador OR u.Nombre = @Trabajador)
+            WHERE (@Trabajador = N'Todos' OR u.Login = @Trabajador OR u.Nombre = @Trabajador)
               AND CAST(s.FechaHora AS DATE) = CAST(@Fecha AS DATE)
             ORDER BY s.FechaHora ASC;";
 
@@ -564,17 +573,25 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             Fecha = targetFecha
         })).ToList();
 
-        if (posiciones.Count == 0)
+        if (posiciones.Count == 0 && targetFecha == "2026-09-26" &&
+            (targetTrabajador.Equals("Pedro", StringComparison.OrdinalIgnoreCase) || targetTrabajador.Equals("Todos", StringComparison.OrdinalIgnoreCase)))
         {
-            // Si la fecha solicitada no tiene telemetría guardada, cargar los 21 puntos demo sobre dbo.Vias
             posiciones = GenerarTelemetriaDemo(targetTrabajador, targetFecha);
         }
 
-        double distTotal = 2584.0;
-        string ultimaFecha = posiciones.LastOrDefault()?.FechaHora.ToString("yyyy-MM-dd HH:mm:ss") ?? $"{targetFecha} 08:59:00";
+        double distTotal = 0.0;
+        for (int i = 1; i < posiciones.Count; i++)
+        {
+            distTotal += CalcularDistanciaHaversine(
+                posiciones[i - 1].Latitud, posiciones[i - 1].Longitud,
+                posiciones[i].Latitud, posiciones[i].Longitud);
+        }
+        distTotal = Math.Round(distTotal, 1);
+
+        string ultimaFecha = posiciones.LastOrDefault()?.FechaHora.ToString("yyyy-MM-dd HH:mm:ss") ?? $"{targetFecha} --:--:--";
 
         return new MonitoreoRecorridoDto {
-            TotalRecorridos = 1,
+            TotalRecorridos = posiciones.Count > 0 ? 1 : 0,
             TotalPosiciones = posiciones.Count,
             Fecha = targetFecha,
             IntervaloAutoRefreshSeg = 120,
@@ -618,47 +635,149 @@ public class DijkstraRoutingService : IDijkstraRoutingService
 
     public async Task<bool> EjecutarOrdenEnCampoAsync(RegistrarEjecucionOrdenDto dto)
     {
+        if (double.IsNaN(dto.LatitudGPS) || double.IsNaN(dto.LongitudGPS) ||
+            Math.Abs(dto.LatitudGPS) < 0.0001 || Math.Abs(dto.LongitudGPS) < 0.0001)
+        {
+            throw new InvalidOperationException("La ubicación GPS en sitio es obligatoria para registrar la ejecución o una observación.");
+        }
+
         using var conn = new SqlConnection(_connectionString);
         await conn.OpenAsync();
+
+        // Leer tolerancia de proximidad desde dbo.ConfiguracionOpe (defecto 150 metros)
+        string? radioStr = await conn.QueryFirstOrDefaultAsync<string?>(
+            "SELECT Valor FROM dbo.ConfiguracionOpe WHERE Clave = N'RadioToleranciaGpsM';");
+        double radioToleranciaM = double.TryParse(radioStr, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var parsedRadio) && parsedRadio > 0
+            ? parsedRadio : 150.0;
+
+        // Obtener coordenadas reales del predio objetivo
+        (double? DestLat, double? DestLon) destino = (null, null);
+        if (dto.IdDetalle > 0)
+        {
+            var rowDest = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                "SELECT DestinoLat, DestinoLon FROM dbo.DetalleAsignacion WHERE IdDetalle = @IdDetalle;",
+                new { dto.IdDetalle });
+            if (rowDest != null)
+            {
+                destino = ((double?)rowDest.DestinoLat, (double?)rowDest.DestinoLon);
+            }
+        }
+        if (!destino.DestLat.HasValue || !destino.DestLon.HasValue)
+        {
+            var rowCod = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                "SELECT TOP 1 Latitud, Longitud FROM dbo.CodigosFijos WHERE CodFijo = @CodFijo;",
+                new { dto.CodFijo });
+            if (rowCod != null)
+            {
+                destino = ((double?)rowCod.Latitud, (double?)rowCod.Longitud);
+            }
+        }
+
+        if (destino.DestLat.HasValue && destino.DestLon.HasValue)
+        {
+            double distM = CalcularDistanciaHaversine(
+                dto.LatitudGPS, dto.LongitudGPS,
+                destino.DestLat.Value, destino.DestLon.Value);
+
+            if (distM > radioToleranciaM)
+            {
+                throw new InvalidOperationException(
+                    $"Validación GPS rechazada: su posición se encuentra a {Math.Round(distM)} m del suministro {dto.CodFijo} (máximo permitido: {radioToleranciaM:0} m). Acérquese al predio e intente nuevamente.");
+            }
+        }
 
         string fotosJson = dto.FotografiasBase64 != null && dto.FotografiasBase64.Count > 0
             ? JsonSerializer.Serialize(dto.FotografiasBase64)
             : "[]";
 
-        const string sql = @"
-            UPDATE dbo.DetalleAsignacion
-               SET EstadoOrden = @EstadoOrden,
-                   LecturaMedidor = @LecturaMedidor,
-                   Observacion = @Observacion,
-                   FechaEjecucion = SYSDATETIME(),
-                   EjecutadoLat = @LatitudGPS,
-                   EjecutadoLon = @LongitudGPS,
-                   PrecisionGPS = @PrecisionGPS,
-                   FotografiasJson = @FotografiasJson
-             WHERE IdDetalle = @IdDetalle OR CodFijo = @CodFijo;";
-
-        int affected = await conn.ExecuteAsync(sql, new {
-            dto.EstadoOrden,
-            dto.LecturaMedidor,
-            dto.Observacion,
-            dto.LatitudGPS,
-            dto.LongitudGPS,
-            dto.PrecisionGPS,
-            FotografiasJson = fotosJson,
-            dto.IdDetalle,
-            dto.CodFijo
-        });
-
-        if (affected > 0 && dto.EstadoOrden.Equals("Cortado", StringComparison.OrdinalIgnoreCase))
+        int targetIdDetalle = dto.IdDetalle;
+        if (targetIdDetalle <= 0 && dto.CodFijo > 0)
         {
-            // Actualizar también el estado en dbo.CodigosFijos
-            await conn.ExecuteAsync(
-                "UPDATE dbo.CodigosFijos SET Estado = 3, FechaCambioEstado = SYSDATETIME() WHERE CodFijo = @CodFijo;",
-                new { dto.CodFijo }
-            );
+            targetIdDetalle = await conn.QueryFirstOrDefaultAsync<int>(
+                @"SELECT TOP 1 IdDetalle FROM dbo.DetalleAsignacion
+                  WHERE CodFijo = @CodFijo AND EstadoOrden = N'Pendiente'
+                  ORDER BY IdDetalle DESC;",
+                new { dto.CodFijo });
+        }
+
+        int affected = 0;
+        if (targetIdDetalle > 0)
+        {
+            const string sql = @"
+                UPDATE dbo.DetalleAsignacion
+                   SET EstadoOrden = @EstadoOrden,
+                       LecturaMedidor = @LecturaMedidor,
+                       Observacion = @Observacion,
+                       FechaEjecucion = SYSDATETIME(),
+                       EjecutadoLat = @LatitudGPS,
+                       EjecutadoLon = @LongitudGPS,
+                       PrecisionGPS = @PrecisionGPS,
+                       FotografiasJson = @FotografiasJson
+                 WHERE IdDetalle = @TargetIdDetalle;";
+
+            affected = await conn.ExecuteAsync(sql, new {
+                dto.EstadoOrden,
+                dto.LecturaMedidor,
+                dto.Observacion,
+                dto.LatitudGPS,
+                dto.LongitudGPS,
+                dto.PrecisionGPS,
+                FotografiasJson = fotosJson,
+                TargetIdDetalle = targetIdDetalle
+            });
+
+            if (affected > 0)
+            {
+                await conn.ExecuteAsync(@"
+                    UPDATE a
+                       SET a.Estado = N'Finalizado',
+                           a.FechaFin = SYSDATETIME()
+                    FROM dbo.Asignaciones a
+                    INNER JOIN dbo.DetalleAsignacion d ON d.IdAsignacion = a.IdAsignacion
+                    WHERE d.IdDetalle = @TargetIdDetalle
+                      AND NOT EXISTS (
+                          SELECT 1 FROM dbo.DetalleAsignacion d2
+                          WHERE d2.IdAsignacion = a.IdAsignacion AND d2.EstadoOrden = N'Pendiente'
+                      );", new { TargetIdDetalle = targetIdDetalle });
+            }
+        }
+
+        if (dto.CodFijo > 0 && (affected > 0 || dto.IdDetalle <= 0))
+        {
+            if (dto.EstadoOrden.Equals("Cortado", StringComparison.OrdinalIgnoreCase))
+            {
+                await conn.ExecuteAsync(
+                    "UPDATE dbo.CodigosFijos SET Estado = 3, FechaCambioEstado = SYSDATETIME() WHERE CodFijo = @CodFijo;",
+                    new { dto.CodFijo });
+            }
+            else if (dto.EstadoOrden.Equals("Reconectado", StringComparison.OrdinalIgnoreCase))
+            {
+                await conn.ExecuteAsync(
+                    "UPDATE dbo.CodigosFijos SET Estado = 1, FechaCambioEstado = SYSDATETIME() WHERE CodFijo = @CodFijo;",
+                    new { dto.CodFijo });
+            }
         }
 
         return affected > 0;
+    }
+
+    public async Task<List<string>> ObtenerTecnicosActivosAsync()
+    {
+        using var conn = new SqlConnection(_connectionString);
+        await conn.OpenAsync();
+
+        const string sql = @"
+            SELECT DISTINCT u.Login
+            FROM dbo.Usuarios u
+            LEFT JOIN dbo.UsuariosRoles ur ON ur.IdUsuario = u.IdUsuario
+            LEFT JOIN dbo.Roles r ON r.IdRol = ur.IdRol
+            WHERE u.Activo = 1
+              AND (r.NombreRol IS NULL OR r.NombreRol <> N'Consultor')
+            ORDER BY u.Login;";
+
+        var list = (await conn.QueryAsync<string>(sql)).ToList();
+        return list.Count > 0 ? list : new List<string> { "Pedro", "Juan", "operador", "admin" };
     }
 
     public async Task<DashboardGeneralKpisDto> ObtenerDashboardGeneralKpisAsync()
@@ -787,6 +906,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
     private record GraphEdge(long TargetKey, double Weight, double Lat, double Lon);
     private class TargetPoint
     {
+        public int IdDetalle { get; set; }
         public int? IdCodigo { get; set; }
         public int? CodFijo { get; set; }
         public string Nombre { get; set; } = string.Empty;

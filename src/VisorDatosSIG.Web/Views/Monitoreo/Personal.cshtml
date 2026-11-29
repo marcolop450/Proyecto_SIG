@@ -1,13 +1,34 @@
 @model VisorDatosSIG.Application.DTOs.MonitoreoRecorridoDto
 @{
     ViewData["Title"] = "Monitoreo de Personal";
-    var trabajadores = ViewBag.Trabajadores as List<string> ?? new List<string> { "Pedro", "Marco Alejandro" };
+    var trabajadores = ViewBag.Trabajadores as List<string> ?? new List<string> { "Pedro", "Juan", "operador", "admin", "Todos" };
     string fechaSel = ViewBag.Fecha as string ?? "2026-09-26";
     string trabajadorSel = ViewBag.Trabajador as string ?? "Pedro";
     string actividadSel = ViewBag.Actividad as string ?? "Corte";
+    var listaPosiciones = Model.Posiciones ?? new List<VisorDatosSIG.Application.DTOs.PosicionGpsDto>();
+    var firstPos = listaPosiciones.FirstOrDefault();
+    var lastPos = listaPosiciones.LastOrDefault();
+    bool hayPosiciones = firstPos != null;
 }
 
-<div class="d-flex flex-column w-100" style="height: calc(100vh - 65px); background: #F4F7F6; overflow: hidden;">
+@section Styles {
+    <style>
+        .moni-shell { min-height: calc(100vh - 65px); background: #F4F7F6; }
+        .moni-sidebar { width: 100%; z-index: 1000; background: #FFFFFF; }
+        .moni-map-wrap { min-height: 55vh; }
+        #mapMoni { width: 100%; height: 55vh; }
+        .moni-playback-bar { background-color: #111827 !important; border-top: 2px solid #0F6856; z-index: 1050; }
+        @@media (min-width: 992px) {
+            .moni-shell { height: calc(100vh - 65px); overflow: hidden; }
+            .moni-body { overflow: hidden; }
+            .moni-sidebar { width: 360px; min-width: 320px; height: 100%; overflow-y: auto; }
+            .moni-map-wrap { height: 100%; }
+            #mapMoni { height: calc(100% - 72px); }
+        }
+    </style>
+}
+
+<div class="d-flex flex-column w-100 moni-shell">
     <!-- Barra Superior de Filtros Operativos -->
     <div class="bg-white border-bottom px-3 py-2 shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2" style="z-index: 1010;">
         <div class="d-flex align-items-center gap-2">
@@ -62,9 +83,19 @@
     </div>
 
     <!-- Contenido Principal: Sidebar + Mapa -->
-    <div class="d-flex flex-grow-1 position-relative" style="overflow: hidden;">
+    <div class="d-flex flex-column flex-lg-row flex-grow-1 position-relative moni-body">
+        <!-- Barra colapsable en móvil -->
+        <div class="d-flex d-lg-none justify-content-between align-items-center px-3 py-2 bg-white border-bottom shadow-sm">
+            <span class="fw-bold small" style="color: #0F6856;">
+                <i class="bi bi-geo-alt-fill me-1"></i> @Model.NombreTrabajador (@Model.TotalPosiciones puntos)
+            </span>
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarMonitoreo" aria-expanded="false" aria-controls="sidebarMonitoreo">
+                <i class="bi bi-list-ul me-1"></i> Recorrido y paradas
+            </button>
+        </div>
+
         <!-- Panel Lateral Izquierdo: Resumen y Recorridos -->
-        <aside id="sidebarMonitoreo" class="d-flex flex-column bg-white border-end shadow-sm" style="width: 360px; min-width: 320px; z-index: 1000; overflow-y: auto;">
+        <aside id="sidebarMonitoreo" class="collapse d-lg-flex flex-column border-end shadow-sm moni-sidebar">
             <!-- Resumen Superior Oficial -->
             <div class="p-3 border-bottom" style="background: #FAF9F6;">
                 <div class="fw-bold small text-muted text-uppercase mb-1" style="font-size: 0.72rem;">Resumen de Telemetría</div>
@@ -103,58 +134,67 @@
                 <div class="fw-bold small text-muted text-uppercase mb-2" style="font-size: 0.72rem;">
                     Nodos y paradas del recorrido
                 </div>
-                <div id="listaPosicionesTelemetria" class="flex-grow-1 overflow-y-auto" style="max-height: calc(100vh - 460px);">
-                    @for (int i = 0; i < Model.Posiciones.Count; i++)
+                <div id="listaPosicionesTelemetria" class="flex-grow-1 overflow-y-auto" style="max-height: 360px;">
+                    @if (!hayPosiciones)
                     {
-                        var pos = Model.Posiciones[i];
-                        bool esParada = pos.Velocidad == 0;
-                        <div class="card p-2 mb-2 border-0 shadow-sm telemetria-item" id="item-pos-@i" style="background: @(esParada ? "#FFF7ED" : "#FFFFFF"); border-left: 3px solid @(esParada ? "#F97316" : "#2563EB") !important; cursor: pointer; font-size: 0.78rem;" onclick="saltarAPosicion(@i)">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="badge @(esParada ? "bg-warning text-dark" : "bg-primary text-white")" style="font-size: 0.68rem;">
-                                    @(i + 1)/@Model.TotalPosiciones
-                                </span>
-                                <span class="font-monospace text-muted" style="font-size: 0.72rem;">
-                                    @pos.FechaHora.ToString("HH:mm:ss")
-                                </span>
-                            </div>
-                            <div class="fw-semibold text-truncate @(esParada ? "text-danger" : "text-dark")">
-                                @pos.EstadoOperativo
-                            </div>
-                            <div class="d-flex justify-content-between text-muted mt-1" style="font-size: 0.7rem;">
-                                <span>@pos.Latitud.ToString("0.000000"), @pos.Longitud.ToString("0.000000")</span>
-                                <span class="font-monospace fw-bold">@pos.Velocidad km/h</span>
-                            </div>
+                        <div class="text-center text-muted py-4 small">
+                            No existen posiciones registradas para los filtros seleccionados.
                         </div>
+                    }
+                    else
+                    {
+                        @for (int i = 0; i < listaPosiciones.Count; i++)
+                        {
+                            var pos = listaPosiciones[i];
+                            bool esParada = pos.Velocidad == 0;
+                            <div class="card p-2 mb-2 border-0 shadow-sm telemetria-item" id="item-pos-@i" style="background: @(esParada ? "#FFF7ED" : "#FFFFFF"); border-left: 3px solid @(esParada ? "#F97316" : "#2563EB") !important; cursor: pointer; font-size: 0.78rem;" onclick="saltarAPosicion(@i)">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="badge @(esParada ? "bg-warning text-dark" : "bg-primary text-white")" style="font-size: 0.68rem;">
+                                        @(i + 1)/@Model.TotalPosiciones
+                                    </span>
+                                    <span class="font-monospace text-muted" style="font-size: 0.72rem;">
+                                        @pos.FechaHora.ToString("HH:mm:ss")
+                                    </span>
+                                </div>
+                                <div class="fw-semibold text-truncate @(esParada ? "text-danger" : "text-dark")">
+                                    @pos.EstadoOperativo
+                                </div>
+                                <div class="d-flex justify-content-between text-muted mt-1" style="font-size: 0.7rem;">
+                                    <span>@pos.Latitud.ToString("0.000000"), @pos.Longitud.ToString("0.000000")</span>
+                                    <span class="font-monospace fw-bold">@pos.Velocidad km/h</span>
+                                </div>
+                            </div>
+                        }
                     }
                 </div>
             </div>
         </aside>
 
         <!-- Contenedor del Mapa y Reproductor Inferior -->
-        <div id="mapMonitoreoContainer" class="flex-grow-1 position-relative d-flex flex-column" style="height: 100%;">
+        <div id="mapMonitoreoContainer" class="flex-grow-1 position-relative d-flex flex-column moni-map-wrap">
             <!-- Lienzo Leaflet -->
-            <div id="mapMoni" style="width: 100%; height: calc(100% - 68px);"></div>
+            <div id="mapMoni"></div>
 
-            <!-- Barra de Reproducción Inferior (Estilo reproductor de video oscuro) -->
-            <div class="px-3 py-2 bg-dark text-white d-flex align-items-center justify-content-between gap-3 shadow-lg" style="height: 68px; background-color: #111827 !important; border-top: 2px solid #0F6856; z-index: 1050;">
+            <!-- Barra de Reproducción Inferior (Estilo reproductor de video oscuro responsivo) -->
+            <div class="px-3 py-2 bg-dark text-white d-flex flex-wrap align-items-center justify-content-between gap-2 gap-lg-3 shadow-lg moni-playback-bar">
                 <!-- Controles Izquierda: Reiniciar, Play/Pause -->
                 <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-sm btn-outline-light rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 34px; height: 34px;" onclick="reiniciarPlayback()" title="Reiniciar recorrido">
+                    <button type="button" class="btn btn-sm btn-outline-light rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 34px; height: 34px;" onclick="reiniciarPlayback()" title="Reiniciar recorrido" @(hayPosiciones ? "" : "disabled")>
                         <i class="bi bi-arrow-counterclockwise fs-6"></i>
                     </button>
-                    <button type="button" id="btnPlayPause" class="btn btn-sm btn-primary rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 38px; height: 38px; background-color: #0F6856; border-color: #0F6856;" onclick="togglePlayPause()" title="Reproducir / Pausar">
+                    <button type="button" id="btnPlayPause" class="btn btn-sm btn-primary rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 38px; height: 38px; background-color: #0F6856; border-color: #0F6856;" onclick="togglePlayPause()" title="Reproducir / Pausar" @(hayPosiciones ? "" : "disabled")>
                         <i class="bi bi-play-fill fs-5" id="iconPlayPause"></i>
                     </button>
                 </div>
 
                 <!-- Barra de Progreso Central (Slider azul) -->
-                <div class="flex-grow-1 d-flex flex-column justify-content-center px-2">
+                <div class="flex-grow-1 d-flex flex-column justify-content-center px-2" style="min-width: 180px;">
                     <div class="d-flex justify-content-between align-items-center mb-1 text-white-50 small" style="font-size: 0.72rem;">
-                        <span id="lblPlaybackTiempo">08:30:00</span>
-                        <span id="lblPlaybackPaso">1 / @Model.TotalPosiciones posiciones</span>
-                        <span id="lblPlaybackTiempoFin">08:59:00</span>
+                        <span id="lblPlaybackTiempo">@(firstPos != null ? firstPos.FechaHora.ToString("HH:mm:ss") : "--:--:--")</span>
+                        <span id="lblPlaybackPaso">@(firstPos != null ? $"1 / {Model.TotalPosiciones} posiciones" : "0 posiciones")</span>
+                        <span id="lblPlaybackTiempoFin">@(lastPos != null ? lastPos.FechaHora.ToString("HH:mm:ss") : "--:--:--")</span>
                     </div>
-                    <input type="range" id="sliderProgreso" min="0" max="@(Model.TotalPosiciones - 1)" value="0" step="1" class="form-range" style="cursor: pointer;" oninput="onSliderChange(this.value)" />
+                    <input type="range" id="sliderProgreso" min="0" max="@(Math.Max(0, Model.TotalPosiciones - 1))" value="0" step="1" class="form-range" style="cursor: pointer;" oninput="onSliderChange(this.value)" @(hayPosiciones ? "" : "disabled") />
                 </div>
 
                 <!-- Selectores de Velocidad y Pausa -->
@@ -172,13 +212,13 @@
                     </select>
                 </div>
 
-                <!-- Indicador de Estado en Tiempo Real (Derecha) -->
-                <div class="ps-3 border-start border-secondary text-end" style="min-width: 220px;">
-                    <div class="badge px-2 py-1" id="badgeEstadoEnVivo" style="background: #0F6856; font-size: 0.78rem; font-weight: 600;">
-                        1/21 · Inicio de recorrido
+                <!-- Indicador de Estado en Tiempo Real -->
+                <div class="ps-lg-3 border-lg-start border-secondary text-start text-lg-end flex-grow-1 flex-lg-grow-0">
+                    <div class="badge px-2 py-1 text-wrap" id="badgeEstadoEnVivo" style="background: #0F6856; font-size: 0.78rem; font-weight: 600;">
+                        @(firstPos != null ? firstPos.EstadoOperativo : "Sin telemetría registrada")
                     </div>
                     <div class="small text-white-50 mt-1 font-monospace" id="lblVelocidadEnVivo" style="font-size: 0.7rem;">
-                        Vel: 18.5 km/h · Prec: 4.2 m
+                        @(firstPos != null ? $"Vel: {firstPos.Velocidad} km/h · Prec: {firstPos.Precision} m" : "Seleccione otra fecha o trabajador")
                     </div>
                 </div>
             </div>
@@ -201,6 +241,11 @@
 
     document.addEventListener("DOMContentLoaded", function () {
         initMapaMonitoreo();
+        const sidebarEl = document.getElementById('sidebarMonitoreo');
+        if (sidebarEl) {
+            sidebarEl.addEventListener('shown.bs.collapse', () => mapMoni && mapMoni.invalidateSize());
+            sidebarEl.addEventListener('hidden.bs.collapse', () => mapMoni && mapMoni.invalidateSize());
+        }
     });
 
     function initMapaMonitoreo() {
@@ -219,6 +264,10 @@
             attribution: '&copy; OpenStreetMap | Monitoreo Telemetría GPS'
         }).addTo(mapMoni);
 
+        if (posicionesData.length === 0) {
+            return;
+        }
+
         // 1. Trazar la polilínea azul de toda la trayectoria
         const coordsLine = posicionesData.map(p => [p.Latitud, p.Longitud]);
         polylineTrayectoria = L.polyline(coordsLine, {
@@ -228,7 +277,9 @@
             lineJoin: 'round'
         }).addTo(mapMoni);
 
-        mapMoni.fitBounds(polylineTrayectoria.getBounds(), { padding: [50, 50] });
+        if (coordsLine.length > 1) {
+            mapMoni.fitBounds(polylineTrayectoria.getBounds(), { padding: [50, 50] });
+        }
 
         // 2. Nodos naranjas de las paradas/cortes
         layerNodosParadas = L.featureGroup().addTo(mapMoni);
@@ -306,6 +357,7 @@
     }
 
     function iniciarPlayback() {
+        if (!posicionesData || posicionesData.length === 0) return;
         if (currentIndex >= posicionesData.length - 1) {
             currentIndex = 0;
         }
@@ -321,6 +373,7 @@
     }
 
     function reiniciarPlayback() {
+        if (!posicionesData || posicionesData.length === 0) return;
         pausarPlayback();
         currentIndex = 0;
         actualizarDisplayEstado(0);

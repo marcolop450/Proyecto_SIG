@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/orden_trabajo.dart';
 import '../services/api_service.dart';
 
@@ -14,23 +18,29 @@ class EjecucionOrdenScreen extends StatefulWidget {
 class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
   late TextEditingController _avanceController;
   late TextEditingController _obsController;
-  String _resultado = 'Cortado'; // 'Cortado' o 'Observado'
-  double _ubicacionActualLat = -16.409114;
-  double _ubicacionActualLon = -60.956916;
-  double _precisionM = 4.0;
+  late String _resultado;
+  double? _ubicacionActualLat;
+  double? _ubicacionActualLon;
+  double _precisionM = 0.0;
+  double? _distanciaMetros;
+  bool _gpsCapturadoEnSitio = false;
   bool _obteniendoGps = false;
   bool _guardando = false;
-  final List<String> _fotos = [];
+  final List<String> _fotosBase64 = [];
+  final ImagePicker _picker = ImagePicker();
+
+  bool get _esReconexion => widget.orden.tipoActividad == 'Reconexion';
+  String get _accionPrincipal => _esReconexion ? 'Reconectado' : 'Cortado';
 
   @override
   void initState() {
     super.initState();
     _avanceController = TextEditingController(
-      text: widget.orden.avanceMedidor != null ? widget.orden.avanceMedidor.toString() : '1229',
+      text: widget.orden.avanceMedidor != null ? widget.orden.avanceMedidor.toString() : '',
     );
     _obsController = TextEditingController(text: widget.orden.observacion ?? '');
-    _resultado = widget.orden.resultado.isNotEmpty ? widget.orden.resultado : 'Cortado';
-    _fotos.addAll(widget.orden.fotosEvidencia);
+    _resultado = widget.orden.resultado.isNotEmpty ? widget.orden.resultado : _accionPrincipal;
+    _fotosBase64.addAll(widget.orden.fotosEvidencia);
   }
 
   @override
@@ -40,149 +50,126 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
     super.dispose();
   }
 
-  void _refrescarGps() {
+  Future<void> _refrescarGps() async {
     setState(() => _obteniendoGps = true);
-    Future.delayed(const Duration(milliseconds: 600), () {
+    try {
+      final servicioActivo = await Geolocator.isLocationServiceEnabled();
+      if (!servicioActivo) {
+        throw Exception('Active el servicio de ubicación (GPS) del dispositivo.');
+      }
+
+      var permiso = await Geolocator.checkPermission();
+      if (permiso == LocationPermission.denied) {
+        permiso = await Geolocator.requestPermission();
+      }
+      if (permiso == LocationPermission.denied || permiso == LocationPermission.deniedForever) {
+        throw Exception('Permiso de ubicación GPS denegado.');
+      }
+
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+      );
+
+      final dist = Geolocator.distanceBetween(
+        pos.latitude,
+        pos.longitude,
+        widget.orden.destinoLat,
+        widget.orden.destinoLon,
+      );
+
       if (!mounted) return;
       setState(() {
-        // Simular lectura real GPS de alta precisión en San Ignacio de Velasco
-        _ubicacionActualLat = widget.orden.destinoLat + 0.000045;
-        _ubicacionActualLon = widget.orden.destinoLon - 0.000030;
-        _precisionM = 3.5;
+        _ubicacionActualLat = pos.latitude;
+        _ubicacionActualLon = pos.longitude;
+        _precisionM = pos.accuracy;
+        _distanciaMetros = dist;
+        _gpsCapturadoEnSitio = true;
         _obteniendoGps = false;
       });
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Coordenadas GPS actualizadas con precisión de 3.5 m'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(
+            'GPS obtenido (precisión ${pos.accuracy.toStringAsFixed(1)} m · distancia al destino ${dist.toStringAsFixed(0)} m).',
+          ),
+          backgroundColor: const Color(0xFF0F6856),
+          duration: const Duration(seconds: 3),
         ),
       );
-    });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _obteniendoGps = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudo obtener GPS: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
-  void _abrirNavegacionGoogleMaps() {
-    // Generar URL o Intent para navegación giro a giro en Google Maps
+  Future<void> _abrirNavegacionGoogleMaps() async {
     final destLat = widget.orden.destinoLat;
     final destLon = widget.orden.destinoLon;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Navegación Google Maps', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Destino: ${widget.orden.nombreTitular} (Cod: ${widget.orden.codFijo})'),
-            const SizedBox(height: 6),
-            Text('Coordenadas: $destLat, $destLon', style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-            const SizedBox(height: 10),
-            const Text('Se abrirá la ruta guiada paso a paso hacia el predio del medidor.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cerrar'),
-          ),
-          ElevatedButton.icon(
-            onPressed: () {
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Iniciando Google Maps Navigation hacia $destLat, $destLon...'),
-                  backgroundColor: const Color(0xFF0F6856),
-                ),
-              );
-            },
-            icon: const Icon(Icons.navigation, size: 16),
-            label: const Text('Abrir Navegación'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0F6856),
-              foregroundColor: Colors.white,
-            ),
-          ),
-        ],
-      ),
+    final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=$destLat,$destLon',
     );
+
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo abrir la aplicación de mapas para navegar.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
-  void _tomarFotografia() {
-    if (_fotos.length >= 3) {
+  Future<void> _tomarFotografia() async {
+    if (_fotosBase64.length >= 3) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Máximo de 3 fotografías alcanzado.')),
       );
       return;
     }
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Captura de Evidencia Fotográfica', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              height: 180,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  const Icon(Icons.speed, size: 70, color: Colors.white30),
-                  Positioned(
-                    bottom: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        'Medidor #${widget.orden.codFijo} · Lectura: ${_avanceController.text}',
-                        style: const TextStyle(color: Colors.white, fontSize: 11, fontFamily: 'monospace'),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Foto capturada: Medidor físico de agua con sello de seguridad legible.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-              textAlign: TextAlign.center,
-            ),
-          ],
+    try {
+      final XFile? foto = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 70,
+        maxWidth: 1280,
+      );
+      if (foto == null) return;
+
+      final bytes = await foto.readAsBytes();
+      final b64 = base64Encode(bytes);
+      if (!mounted) return;
+      setState(() {
+        _fotosBase64.add(b64);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al abrir la cámara: $e'),
+          backgroundColor: Colors.red,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Reintentar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              setState(() {
-                _fotos.add('evidencia_medidor_${widget.orden.codFijo}_${_fotos.length + 1}.jpg');
-              });
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0F6856),
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Aceptar'),
-          ),
-        ],
-      ),
-    );
+      );
+    }
   }
 
   Future<void> _guardarResultado() async {
-    // Validación estricta de asistencia requerida por pliego:
-    // "La ubicación GPS al momento de guardar la observación es obligatoria para evitar reportes falsos de casa cerrada"
+    if (!_gpsCapturadoEnSitio || _ubicacionActualLat == null || _ubicacionActualLon == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Debe presionar OBTENER GPS en el sitio antes de guardar la orden u observación.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     if (_resultado == 'Observado' && _obsController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -194,10 +181,10 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
     }
 
     int? avance = int.tryParse(_avanceController.text.trim());
-    if (_resultado == 'Cortado' && (avance == null || avance <= 0)) {
+    if (_resultado != 'Observado' && (avance == null || avance <= 0)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Ingrese un número de avance de medidor válido.'),
+          content: Text('Ingrese una lectura válida del medidor.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -206,35 +193,32 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
 
     setState(() => _guardando = true);
 
-    final ok = await ApiService.ejecutarOrdenCorte(
+    final (ok, mensajeServidor) = await ApiService.ejecutarOrdenCorte(
       idDetalle: widget.orden.idDetalle,
       codFijo: widget.orden.codFijo,
       estadoOrden: _resultado,
       lecturaMedidor: avance,
       observacion: _obsController.text.trim(),
-      latitudGPS: _ubicacionActualLat,
-      longitudGPS: _ubicacionActualLon,
+      latitudGPS: _ubicacionActualLat!,
+      longitudGPS: _ubicacionActualLon!,
       precisionGPS: _precisionM,
-      fotosBase64: _fotos,
+      fotosBase64: _fotosBase64,
     );
 
     if (!mounted) return;
-
     setState(() => _guardando = false);
 
     if (ok) {
       widget.orden.estadoOrden = _resultado;
       widget.orden.avanceMedidor = avance;
       widget.orden.observacion = _obsController.text.trim();
-      widget.orden.fotosEvidencia = List.from(_fotos);
+      widget.orden.fotosEvidencia = List.from(_fotosBase64);
 
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Orden Registrada', style: TextStyle(fontWeight: FontWeight.bold)),
-          content: Text(
-            'Se ha guardado el resultado ($_resultado) para el código fijo ${widget.orden.codFijo}.\nFecha, hora y GPS registrados para validación de asistencia.',
-          ),
+          content: Text(mensajeServidor),
           actions: [
             ElevatedButton(
               onPressed: () {
@@ -252,9 +236,10 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Error al enviar los datos al servidor. Intente nuevamente.'),
+        SnackBar(
+          content: Text(mensajeServidor),
           backgroundColor: Colors.red,
+          duration: const Duration(seconds: 4),
         ),
       );
     }
@@ -269,7 +254,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
         foregroundColor: Colors.white,
         elevation: 1,
         title: Text(
-          'Orden ${widget.orden.ordenSecuencia}',
+          'Orden ${widget.orden.ordenSecuencia} · ${widget.orden.tipoActividad}',
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
         ),
       ),
@@ -322,7 +307,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
             ),
             const SizedBox(height: 10),
 
-            // Tarjeta Ubicación del Corte
+            // Tarjeta Ubicación y Distancia
             Card(
               elevation: 1,
               color: Colors.white,
@@ -333,7 +318,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'UBICACIÓN DEL CORTE',
+                      'UBICACIÓN Y DISTANCIA',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
@@ -357,16 +342,45 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.my_location, size: 16, color: Color(0xFF0F6856)),
+                        Icon(
+                          Icons.my_location,
+                          size: 16,
+                          color: _gpsCapturadoEnSitio ? const Color(0xFF0F6856) : const Color(0xFF94A3B8),
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Ubicación actual: ${_ubicacionActualLat.toStringAsFixed(6)}, ${_ubicacionActualLon.toStringAsFixed(6)} · precisión ${_precisionM.toStringAsFixed(0)} m',
-                            style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: Color(0xFF0F6856), fontWeight: FontWeight.w600),
+                            _gpsCapturadoEnSitio && _ubicacionActualLat != null
+                                ? 'Actual: ${_ubicacionActualLat!.toStringAsFixed(6)}, ${_ubicacionActualLon!.toStringAsFixed(6)} · Precisión ${_precisionM.toStringAsFixed(1)} m'
+                                : 'Actual: Pendiente de lectura GPS en sitio',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontFamily: 'monospace',
+                              color: _gpsCapturadoEnSitio ? const Color(0xFF0F6856) : const Color(0xFFB45309),
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
                     ),
+                    if (_distanciaMetros != null) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(Icons.straighten, size: 16, color: Color(0xFF2563EB)),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Distancia al destino: ${_distanciaMetros!.toStringAsFixed(1)} m',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF2563EB),
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -405,7 +419,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
             ),
             const SizedBox(height: 10),
 
-            // Formulario de Registro del Corte
+            // Formulario de Registro de la Intervención
             Card(
               elevation: 1,
               color: Colors.white,
@@ -425,9 +439,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-
-                    // Avance actual del medidor
-                    const Text('Avance actual del medidor:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    const Text('Lectura actual del medidor:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     TextField(
                       controller: _avanceController,
@@ -440,19 +452,17 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-
-                    // Radio Buttons Resultado (Cortado / Observado)
                     const Text('Resultado de la orden:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     Row(
                       children: [
                         Expanded(
                           child: RadioListTile<String>(
-                            title: const Text('Cortado', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                            value: 'Cortado',
+                            title: Text(_accionPrincipal, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                            value: _accionPrincipal,
                             groupValue: _resultado,
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            activeColor: const Color(0xFFDC2626),
+                            activeColor: _esReconexion ? const Color(0xFF0F6856) : const Color(0xFFDC2626),
                             onChanged: (val) => setState(() => _resultado = val!),
                           ),
                         ),
@@ -469,8 +479,6 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                         ),
                       ],
                     ),
-
-                    // Textarea Observación
                     const Text('Observación / Nota de campo:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     TextField(
@@ -512,27 +520,45 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                           ),
                         ),
                         Text(
-                          'Fotografías de evidencia: ${_fotos.length}/3',
+                          'Fotografías: ${_fotosBase64.length}/3',
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F6856)),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    if (_fotos.isNotEmpty) ...[
+                    if (_fotosBase64.isNotEmpty) ...[
                       Row(
-                        children: _fotos.map((f) => Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE2E8F0),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: const Color(0xFF0F6856)),
+                        children: _fotosBase64.asMap().entries.map((entry) {
+                          final bytes = base64Decode(entry.value);
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: Stack(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Image.memory(
+                                    bytes,
+                                    width: 68,
+                                    height: 68,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                                Positioned(
+                                  right: 0,
+                                  top: 0,
+                                  child: GestureDetector(
+                                    onTap: () => setState(() => _fotosBase64.removeAt(entry.key)),
+                                    child: Container(
+                                      color: Colors.black54,
+                                      padding: const EdgeInsets.all(2),
+                                      child: const Icon(Icons.close, size: 12, color: Colors.white),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            child: const Icon(Icons.check_circle, color: Color(0xFF0F6856), size: 28),
-                          ),
-                        )).toList(),
+                          );
+                        }).toList(),
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -555,7 +581,6 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
             ),
             const SizedBox(height: 16),
 
-            // Botón de Cierre Inferior
             SizedBox(
               height: 48,
               child: ElevatedButton.icon(
@@ -564,8 +589,10 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                     : const Icon(Icons.check_circle_outline),
                 label: Text(
-                  _guardando ? 'GUARDANDO EN SERVIDOR...' : 'GUARDAR RESULTADO DEL CORTE',
-                  style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.8),
+                  _guardando
+                      ? 'GUARDANDO EN SERVIDOR...'
+                      : (_esReconexion ? 'GUARDAR RESULTADO DE RECONEXIÓN' : 'GUARDAR RESULTADO DEL CORTE'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.6),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF0F6856),

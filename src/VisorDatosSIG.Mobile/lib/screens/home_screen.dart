@@ -105,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
           NavigationDestination(
             icon: Icon(Icons.assignment_outlined),
             selectedIcon: Icon(Icons.assignment, color: Color(0xFF0F6856)),
-            label: 'Cortes',
+            label: 'Órdenes',
           ),
           NavigationDestination(
             icon: Icon(Icons.map_outlined),
@@ -130,12 +130,12 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       drawer: Drawer(
-        backgroundColor: const Color(0xFFFAF9F5),
+        backgroundColor: const Color(0xFFF4F7F6),
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
             DrawerHeader(
-              decoration: const BoxDecoration(color: Color(0xFF2E4636)),
+              decoration: const BoxDecoration(color: Color(0xFF0F6856)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -179,19 +179,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'VisorDatosSIG Móvil',
+                    'GeoIT Operaciones',
                     style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const Text(
-                    'San Ignacio de Velasco · SRID 4326',
-                    style: TextStyle(color: Color(0xFFD6DEC9), fontSize: 10),
+                    'Operaciones Móviles · EPSG:4326',
+                    style: TextStyle(color: Color(0xFFD1FAE5), fontSize: 10),
                   ),
                 ],
               ),
             ),
             ListTile(
               leading: const Icon(Icons.assignment_outlined, color: Color(0xFF0F6856)),
-              title: const Text('Bandeja de Cortes Pendientes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              title: const Text('Bandeja de Órdenes Pendientes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               selected: _currentIndex == 0,
               onTap: () {
                 Navigator.pop(context);
@@ -199,7 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.map_outlined, color: Color(0xFF2C2D2A)),
+              leading: const Icon(Icons.map_outlined, color: Color(0xFF1E293B)),
               title: const Text('Visor Cartográfico', style: TextStyle(fontSize: 13)),
               selected: _currentIndex == 1,
               onTap: () {
@@ -208,8 +208,8 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.search, color: Color(0xFF2C2D2A)),
-              title: const Text('Consultas Temáticas y Padrón', style: TextStyle(fontSize: 13)),
+              leading: const Icon(Icons.search, color: Color(0xFF1E293B)),
+              title: const Text('Consultas y Padrón', style: TextStyle(fontSize: 13)),
               selected: _currentIndex == 2,
               onTap: () {
                 Navigator.pop(context);
@@ -217,12 +217,21 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.person_outline, color: Color(0xFF2C2D2A)),
-              title: const Text('Perfil y Permisos del Usuario', style: TextStyle(fontSize: 13)),
+              leading: const Icon(Icons.bar_chart_outlined, color: Color(0xFF1E293B)),
+              title: const Text('Dashboard Estadístico', style: TextStyle(fontSize: 13)),
               selected: _currentIndex == 3,
               onTap: () {
                 Navigator.pop(context);
                 setState(() => _currentIndex = 3);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_outline, color: Color(0xFF1E293B)),
+              title: const Text('Perfil y Permisos del Usuario', style: TextStyle(fontSize: 13)),
+              selected: _currentIndex == 4,
+              onTap: () {
+                Navigator.pop(context);
+                setState(() => _currentIndex = 4);
               },
             ),
             const Divider(),

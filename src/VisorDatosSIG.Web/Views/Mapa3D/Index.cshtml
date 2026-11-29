@@ -29,24 +29,78 @@
             border-radius: 50%;
             margin-right: 5px;
         }
+
+        .visor-3d-shell {
+            min-height: calc(100vh - 65px);
+            background: #F4F7F6;
+        }
+
+        .visor-3d-sidebar {
+            width: 100%;
+            z-index: 1000;
+            background: #FFFFFF;
+        }
+
+        .visor-3d-map-wrap {
+            min-height: 60vh;
+            height: 60vh;
+        }
+
+        @@media (min-width: 992px) {
+            .visor-3d-shell {
+                height: calc(100vh - 65px);
+                overflow: hidden;
+            }
+            .visor-3d-sidebar {
+                width: 360px;
+                min-width: 340px;
+                height: 100%;
+                overflow-y: auto;
+            }
+            .visor-3d-map-wrap {
+                height: 100%;
+            }
+        }
     </style>
 }
 
-<div class="d-flex w-100 position-relative" style="height: calc(100vh - 65px); overflow: hidden; background: #F4F7F6;">
-    <!-- Panel Lateral Izquierdo Oficial -->
-    <aside id="sidebarMapa3D" class="d-flex flex-column bg-white border-end shadow-sm" style="width: 360px; min-width: 320px; z-index: 1000; overflow-y: auto;">
+<div class="d-flex flex-column flex-lg-row w-100 position-relative visor-3d-shell">
+    <!-- Barra colapsable en móvil (< 992px) -->
+    <div class="d-flex d-lg-none justify-content-between align-items-center px-3 py-2 bg-white border-bottom shadow-sm">
+        <span class="fw-bold small" style="color: #0F6856;">
+            <i class="bi bi-box me-1"></i> Mapa catastral 3D
+        </span>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#collapseMapa3DPanel" aria-expanded="false" aria-controls="collapseMapa3DPanel">
+            <i class="bi bi-sliders me-1"></i> Capas y filtros
+        </button>
+    </div>
+
+    <!-- Panel Lateral Izquierdo Responsivo -->
+    <aside id="collapseMapa3DPanel" class="collapse d-lg-flex flex-column border-end shadow-sm visor-3d-sidebar">
         <!-- Cabecera del Panel -->
-        <div class="p-3 border-bottom" style="background: #FAF9F6;">
+        <div class="p-3 border-bottom d-none d-lg-block" style="background: #FAF9F6;">
             <div class="fw-bold small text-uppercase" style="color: #0F6856; letter-spacing: 0.5px;">
                 <i class="bi bi-box me-1"></i> VISUALIZACIÓN WEBGL
             </div>
             <h5 class="fw-bold text-dark mb-1" style="font-size: 1.1rem;">Mapa catastral 3D</h5>
             <p class="text-muted small mb-0" style="font-size: 0.78rem; line-height: 1.4;">
-                Arrastre con el botón derecho para inclinar y rotar. Use la rueda para acercar o alejar.
+                Clic derecho y arrastre para inclinar/rotar. Rueda para zoom.
             </p>
         </div>
 
         <div class="p-3 border-bottom">
+            <!-- Búsqueda rápida por Código Fijo o Titular -->
+            <div class="mb-3">
+                <label for="txtBuscar3D" class="form-label small fw-bold text-muted mb-1">Buscar código fijo o titular</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" id="txtBuscar3D" class="form-control" placeholder="Ej. 4936, 1702 o apellido..." style="border-color: #CBD5E1;" />
+                    <button class="btn text-white" type="button" style="background-color: #0F6856;" onclick="buscarEnVisor3D()" title="Buscar y centrar">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+                <div id="lblResultadoBusqueda3D" class="small text-muted mt-1" style="font-size: 0.72rem; display: none;"></div>
+            </div>
+
             <!-- Selector de Modo: Vista 2D vs Vista 3D -->
             <label class="form-label small fw-bold text-muted mb-1 text-uppercase" style="font-size: 0.72rem;">Modo de Visualización</label>
             <div class="btn-group w-100 mb-3" role="group">
@@ -63,10 +117,12 @@
                 <label for="selFondoMapa" class="form-label small fw-bold text-muted mb-1">Mapa de fondo</label>
                 <select id="selFondoMapa" class="form-select form-select-sm" style="background: #FAF9F6; border-color: #CBD5E1;" onchange="cambiarFondoMapa(this.value)">
                     <option value="osm" selected>OpenStreetMap</option>
+                    <option value="google_streets">Google Maps (Calles)</option>
+                    <option value="google_sat">Google Maps (Híbrido Satélite)</option>
                     <option value="sin_fondo">Sin fondo</option>
                 </select>
                 <div class="small text-muted mt-1" style="font-size: 0.7rem;" id="descFondo">
-                    Muestra calles, áreas verdes y cuerpos de agua como el Embalse El Guapomó.
+                    Cartografía OpenStreetMap en proyección WGS 84.
                 </div>
             </div>
 
@@ -154,7 +210,7 @@
     </aside>
 
     <!-- Contenedor del Mapa WebGL MapLibre GL JS -->
-    <div id="mapLibreContainer" class="flex-grow-1 position-relative">
+    <div id="mapLibreContainer" class="flex-grow-1 position-relative visor-3d-map-wrap">
         <div id="mapLibre" style="width: 100%; height: 100%;"></div>
 
         <!-- Indicador de Zoom y Escala Métrica -->
@@ -163,7 +219,7 @@
         </div>
 
         <!-- Atribución Inferior Oficial -->
-        <div class="position-absolute shadow-sm px-2 py-1 bg-white border rounded small text-muted" style="bottom: 6px; right: 10px; z-index: 10; font-size: 0.72rem;">
+        <div id="lblAtribucion3D" class="position-absolute shadow-sm px-2 py-1 bg-white border rounded small text-muted" style="bottom: 6px; right: 10px; z-index: 10; font-size: 0.72rem;">
             MapLibre GL JS · Fondo OpenStreetMap · WGS 84 / EPSG:4326 · Solo consulta
         </div>
     </div>
@@ -177,10 +233,23 @@
     let rawGeoManzanas = null;
     let rawGeoLotes = null;
     let rawGeoVias = null;
-    let isFondoActivo = true;
 
     document.addEventListener("DOMContentLoaded", function () {
         initMapLibre();
+        const txtBuscar = document.getElementById('txtBuscar3D');
+        if (txtBuscar) {
+            txtBuscar.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    buscarEnVisor3D();
+                }
+            });
+        }
+        const collapseEl = document.getElementById('collapseMapa3DPanel');
+        if (collapseEl) {
+            collapseEl.addEventListener('shown.bs.collapse', () => map3D && map3D.resize());
+            collapseEl.addEventListener('hidden.bs.collapse', () => map3D && map3D.resize());
+        }
     });
 
     function initMapLibre() {
@@ -194,6 +263,18 @@
                         tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
                         tileSize: 256,
                         attribution: '&copy; OpenStreetMap'
+                    },
+                    'google-streets-tiles': {
+                        type: 'raster',
+                        tiles: ['https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}'],
+                        tileSize: 256,
+                        attribution: '&copy; Google Maps'
+                    },
+                    'google-sat-tiles': {
+                        type: 'raster',
+                        tiles: ['https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}'],
+                        tileSize: 256,
+                        attribution: '&copy; Google Hybrid'
                     }
                 },
                 layers: [
@@ -202,7 +283,24 @@
                         type: 'raster',
                         source: 'osm-tiles',
                         minzoom: 0,
-                        maxzoom: 20
+                        maxzoom: 20,
+                        layout: { visibility: 'visible' }
+                    },
+                    {
+                        id: 'google-streets-layer',
+                        type: 'raster',
+                        source: 'google-streets-tiles',
+                        minzoom: 0,
+                        maxzoom: 20,
+                        layout: { visibility: 'none' }
+                    },
+                    {
+                        id: 'google-sat-layer',
+                        type: 'raster',
+                        source: 'google-sat-tiles',
+                        minzoom: 0,
+                        maxzoom: 20,
+                        layout: { visibility: 'none' }
                     }
                 ]
             },
@@ -282,6 +380,24 @@
                     paint: {
                         'line-color': '#D97706',
                         'line-width': 0.9
+                    }
+                });
+
+                map3D.addLayer({
+                    id: 'layer-dimensiones-labels',
+                    type: 'symbol',
+                    source: 'src-lotes',
+                    minzoom: 16.2,
+                    layout: {
+                        'text-field': ['concat', 'L', ['to-string', ['coalesce', ['get', 'nroLote'], ['get', 'id']]]],
+                        'text-size': 10,
+                        'text-allow-overlap': false,
+                        'visibility': 'visible'
+                    },
+                    paint: {
+                        'text-color': '#6D28D9',
+                        'text-halo-color': '#FFFFFF',
+                        'text-halo-width': 1.2
                     }
                 });
             });
@@ -377,16 +493,37 @@
 
     function cambiarFondoMapa(val) {
         const desc = document.getElementById('descFondo');
+        const atrib = document.getElementById('lblAtribucion3D');
+        const mapLayers = {
+            'osm': 'osm-layer',
+            'google_streets': 'google-streets-layer',
+            'google_sat': 'google-sat-layer'
+        };
+
+        Object.values(mapLayers).forEach(layerId => {
+            if (map3D.getLayer(layerId)) {
+                map3D.setLayoutProperty(layerId, 'visibility', 'none');
+            }
+        });
+
         if (val === 'sin_fondo') {
-            if (map3D.getLayer('osm-layer')) {
-                map3D.setLayoutProperty('osm-layer', 'visibility', 'none');
-            }
             desc.innerText = "Muestra solo capas vectoriales sobre lienzo gris claro.";
+            if (atrib) atrib.innerText = "MapLibre GL JS · Sin fondo · WGS 84 / EPSG:4326 · Solo consulta";
         } else {
-            if (map3D.getLayer('osm-layer')) {
-                map3D.setLayoutProperty('osm-layer', 'visibility', 'visible');
+            const activeId = mapLayers[val] || 'osm-layer';
+            if (map3D.getLayer(activeId)) {
+                map3D.setLayoutProperty(activeId, 'visibility', 'visible');
             }
-            desc.innerText = "Muestra calles, áreas verdes y cuerpos de agua como el Embalse El Guapomó.";
+            if (val === 'google_streets') {
+                desc.innerText = "Cartografía vial de Google Maps.";
+                if (atrib) atrib.innerText = "MapLibre GL JS · Fondo Google Maps · WGS 84 / EPSG:4326";
+            } else if (val === 'google_sat') {
+                desc.innerText = "Vista satelital e híbrida de Google Maps.";
+                if (atrib) atrib.innerText = "MapLibre GL JS · Fondo Google Híbrido · WGS 84 / EPSG:4326";
+            } else {
+                desc.innerText = "Cartografía OpenStreetMap en proyección WGS 84.";
+                if (atrib) atrib.innerText = "MapLibre GL JS · Fondo OpenStreetMap · WGS 84 / EPSG:4326 · Solo consulta";
+            }
         }
     }
 
@@ -414,13 +551,61 @@
         } else if (tipo === 'vias') {
             if (map3D.getLayer('layer-vias-line')) map3D.setLayoutProperty('layer-vias-line', 'visibility', vis);
         } else if (tipo === 'dimensiones') {
-            // Capa de dimensiones
-            if (map3D.getLayer('layer-manzanas-line')) map3D.setLayoutProperty('layer-manzanas-line', 'line-width', visible ? 2.0 : 1.0);
+            if (map3D.getLayer('layer-manzanas-line')) {
+                map3D.setPaintProperty('layer-manzanas-line', 'line-width', visible ? 2.2 : 1.0);
+            }
+            if (map3D.getLayer('layer-dimensiones-labels')) {
+                map3D.setLayoutProperty('layer-dimensiones-labels', 'visibility', vis);
+            }
         }
+    }
+
+    function buscarEnVisor3D() {
+        const query = (document.getElementById('txtBuscar3D').value || '').trim();
+        const lbl = document.getElementById('lblResultadoBusqueda3D');
+        if (!query) {
+            lbl.style.display = 'none';
+            return;
+        }
+        lbl.style.display = 'block';
+        lbl.innerText = 'Buscando en padrón...';
+
+        fetch(`/api/busqueda?texto=${encodeURIComponent(query)}`)
+            .then(r => r.json())
+            .then(data => {
+                if (!Array.isArray(data) || data.length === 0) {
+                    lbl.innerText = 'Sin coincidencias para "' + query + '".';
+                    return;
+                }
+                const hit = data.find(x => x.latitud && x.longitud) || data[0];
+                if (hit.latitud && hit.longitud) {
+                    map3D.flyTo({ center: [hit.longitud, hit.latitud], zoom: 17.5, pitch: 55 });
+                    mostrarFicha3D({
+                        codFijo: hit.codFijo,
+                        id: hit.idCodigo || hit.idLote,
+                        nombre: hit.nombre,
+                        estado: hit.estado,
+                        estadoDesc: hit.estadoDesc,
+                        uv: hit.uv,
+                        mza: hit.mza,
+                        nroLote: hit.nroLote
+                    }, [hit.longitud, hit.latitud]);
+                    lbl.innerText = `Encontrado: Cod. ${hit.codFijo || hit.idLote} (${data.length} resultado/s).`;
+                } else {
+                    lbl.innerText = 'Registro sin coordenadas geográficas.';
+                }
+            })
+            .catch(() => {
+                lbl.innerText = 'Error al consultar la búsqueda.';
+            });
     }
 
     function limpiarSeleccion3D() {
         document.getElementById('selFiltroEstado3D').value = "0";
+        const txtBuscar = document.getElementById('txtBuscar3D');
+        if (txtBuscar) txtBuscar.value = "";
+        const lblRes = document.getElementById('lblResultadoBusqueda3D');
+        if (lblRes) lblRes.style.display = "none";
         filtrarCodigosFijos3D(0);
         document.getElementById('panelFicha3D').style.display = "none";
         setModoVisualizacion('3D');

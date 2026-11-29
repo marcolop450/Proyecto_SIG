@@ -1,3 +1,6 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VisorDatosSIG.Application.Interfaces;
@@ -35,6 +38,24 @@ public class ApiController : ControllerBase
         {
             return Unauthorized(new { success = false, mensaje = "Credenciales incorrectas o usuario inactivo." });
         }
+
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, userInfo.IdUsuario.ToString()),
+            new(ClaimTypes.Name, userInfo.Login),
+            new("NombreCompleto", userInfo.Nombre)
+        };
+        foreach (var rol in userInfo.Roles)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, rol));
+        }
+
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        var principal = new ClaimsPrincipal(identity);
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
+            new AuthenticationProperties { IsPersistent = true, ExpiresUtc = DateTimeOffset.UtcNow.AddHours(8) });
 
         return Ok(new { success = true, usuario = userInfo });
     }
@@ -109,6 +130,7 @@ public class ApiController : ControllerBase
     }
 
     [HttpPost("suministros/cambiar-estado")]
+    [Authorize(Roles = "Administrador,Operador")]
     public async Task<IActionResult> CambiarEstado([FromBody] CambiarEstadoDto dto)
     {
         if (dto.CodFijo <= 0 || dto.NuevoEstado < 1 || dto.NuevoEstado > 5)
@@ -142,7 +164,7 @@ public class ApiController : ControllerBase
     }
 
     [HttpGet("admin/usuarios")]
-    [AllowAnonymous]
+    [Authorize(Roles = "Administrador")]
     public async Task<IActionResult> GetUsuarios([FromServices] IConfiguration config)
     {
         using var conn = new Microsoft.Data.SqlClient.SqlConnection(
@@ -164,7 +186,7 @@ public class ApiController : ControllerBase
     }
 
     [HttpGet("admin/roles")]
-    [AllowAnonymous]
+    [Authorize(Roles = "Administrador")]
     public async Task<IActionResult> GetRoles([FromServices] IConfiguration config)
     {
         using var conn = new Microsoft.Data.SqlClient.SqlConnection(
@@ -185,7 +207,7 @@ public class ApiController : ControllerBase
     }
 
     [HttpGet("admin/bitacora")]
-    [AllowAnonymous]
+    [Authorize(Roles = "Administrador")]
     public IActionResult GetBitacora()
     {
         string logPath = Path.Combine(Directory.GetCurrentDirectory(), "bitacora_migracion.txt");
@@ -236,6 +258,7 @@ public class ApiController : ControllerBase
     }
 
     [HttpPost("asignaciones/guardar")]
+    [Authorize(Roles = "Administrador,Operador")]
     public async Task<IActionResult> GuardarAsignacion([FromBody] GuardarAsignacionRequestDto request)
     {
         try
@@ -275,15 +298,22 @@ public class ApiController : ControllerBase
     }
 
     [HttpPost("ordenes/ejecutar")]
-    [AllowAnonymous]
+    [Authorize]
     public async Task<IActionResult> EjecutarOrdenEnCampo([FromBody] RegistrarEjecucionOrdenDto dto)
     {
-        bool ok = await _routingService.EjecutarOrdenEnCampoAsync(dto);
-        if (ok)
+        try
         {
-            return Ok(new { success = true, mensaje = $"Orden del suministro {dto.CodFijo} registrada como '{dto.EstadoOrden}' exitosamente." });
+            bool ok = await _routingService.EjecutarOrdenEnCampoAsync(dto);
+            if (ok)
+            {
+                return Ok(new { success = true, mensaje = $"Orden del suministro {dto.CodFijo} registrada como '{dto.EstadoOrden}' exitosamente." });
+            }
+            return BadRequest(new { success = false, mensaje = "No se encontró una orden pendiente válida para registrar la ejecución." });
         }
-        return BadRequest(new { success = false, mensaje = "No se pudo registrar la ejecución de la orden." });
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { success = false, mensaje = ex.Message });
+        }
     }
 }
 

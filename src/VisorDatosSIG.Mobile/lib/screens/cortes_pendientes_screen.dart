@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import '../models/orden_trabajo.dart';
 import '../services/api_service.dart';
 import 'ejecucion_orden_screen.dart';
@@ -14,7 +15,9 @@ class CortesPendientesScreen extends StatefulWidget {
 
 class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
   List<OrdenTrabajo> _ordenes = [];
+  String _tipoActividad = 'Corte'; // 'Corte' o 'Reconexion'
   bool _loading = true;
+  String? _errorMensaje;
   bool _monitoreoActivo = false;
   Timer? _gpsTimer;
   int _gpsEnviadosCount = 0;
@@ -32,34 +35,82 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
   }
 
   Future<void> _cargarOrdenes() async {
-    setState(() => _loading = true);
-    final lista = await ApiService.obtenerCortesPendientes();
-    if (!mounted) return;
     setState(() {
-      _ordenes = lista;
-      _loading = false;
+      _loading = true;
+      _errorMensaje = null;
     });
+    try {
+      final lista = await ApiService.obtenerCortesPendientes(
+        tipoActividad: _tipoActividad,
+      );
+      if (!mounted) return;
+      setState(() {
+        _ordenes = lista;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _ordenes = [];
+        _loading = false;
+        _errorMensaje = 'No se pudo conectar con el servidor para consultar las órdenes.';
+      });
+    }
   }
 
-  void _toggleRecorrido() {
-    setState(() {
-      _monitoreoActivo = !_monitoreoActivo;
-    });
+  Future<bool> _asegurarPermisoGps() async {
+    final servicioActivo = await Geolocator.isLocationServiceEnabled();
+    if (!servicioActivo) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Active el GPS del dispositivo para iniciar el monitoreo.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return false;
+    }
+    var permiso = await Geolocator.checkPermission();
+    if (permiso == LocationPermission.denied) {
+      permiso = await Geolocator.requestPermission();
+    }
+    if (permiso == LocationPermission.denied || permiso == LocationPermission.deniedForever) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Permiso de ubicación GPS requerido para emitir telemetría.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return false;
+    }
+    return true;
+  }
 
-    if (_monitoreoActivo) {
-      _gpsTimer = Timer.periodic(const Duration(seconds: 12), (timer) {
+  Future<void> _toggleRecorrido() async {
+    if (!_monitoreoActivo) {
+      final tienePermiso = await _asegurarPermisoGps();
+      if (!tienePermiso || !mounted) return;
+
+      setState(() => _monitoreoActivo = true);
+      _gpsTimer = Timer.periodic(const Duration(seconds: 120), (_) {
         _enviarPingGPS();
       });
-      _enviarPingGPS(); // Enviar de inmediato el primer ping
+      await _enviarPingGPS();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Recorrido iniciado. Telemetría GPS enlazada con el servidor.'),
+          content: Text('Recorrido iniciado. Telemetría GPS real cada 120 s.'),
           backgroundColor: Color(0xFF0F6856),
           duration: Duration(seconds: 3),
         ),
       );
     } else {
       _gpsTimer?.cancel();
+      setState(() => _monitoreoActivo = false);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Recorrido y telemetría GPS detenidos.'),
@@ -70,21 +121,25 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
     }
   }
 
-  void _enviarPingGPS() {
-    _gpsEnviadosCount++;
-    final user = ApiService.currentUserSession?.login ?? 'Pedro';
-    // Variación realista de coordenadas para simular avance en la calle
-    double lat = -16.379710 + (_gpsEnviadosCount * 0.00018);
-    double lon = -60.960922 - (_gpsEnviadosCount * 0.00021);
-    ApiService.enviarTelemetriaGps(
-      usuario: user,
-      lat: lat,
-      lon: lon,
-      velocidad: 18.5,
-      rumbo: 45.0,
-      precision: 4.0,
-      estado: '$_gpsEnviadosCount/${_ordenes.length} · En recorrido hacia corte',
-    );
+  Future<void> _enviarPingGPS() async {
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+      );
+      _gpsEnviadosCount++;
+      final user = ApiService.currentUserSession?.login ?? 'Pedro';
+      await ApiService.enviarTelemetriaGps(
+        usuario: user,
+        lat: pos.latitude,
+        lon: pos.longitude,
+        velocidad: pos.speed >= 0 ? (pos.speed * 3.6) : 0.0,
+        rumbo: pos.heading >= 0 ? pos.heading : 0.0,
+        precision: pos.accuracy,
+        estado: '$_gpsEnviadosCount/${_ordenes.length} · En recorrido ($_tipoActividad)',
+      );
+    } catch (_) {
+      // Ignorar fallo puntual de lectura satelital para reintentar en el siguiente ciclo
+    }
   }
 
   void _cerrarSesion() {
@@ -100,6 +155,7 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
   @override
   Widget build(BuildContext context) {
     final tecnicoNombre = ApiService.currentUserSession?.nombre ?? 'Pedro';
+    final esReconexion = _tipoActividad == 'Reconexion';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7F6),
@@ -110,9 +166,9 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Cortes pendientes',
-              style: TextStyle(
+            Text(
+              esReconexion ? 'Reconexiones pendientes' : 'Cortes pendientes',
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 letterSpacing: -0.3,
@@ -135,7 +191,7 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
               onPressed: _cerrarSesion,
               icon: const Icon(Icons.logout, size: 16, color: Colors.white),
               label: const Text(
-                'CERRAR SESIÓN',
+                'SALIR',
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
@@ -151,140 +207,228 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
           ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF0F6856)))
-          : RefreshIndicator(
-              onRefresh: _cargarOrdenes,
-              color: const Color(0xFF0F6856),
-              child: ListView(
-                padding: const EdgeInsets.all(14),
-                children: [
-                  // Tarjeta de Control de Recorrido (Tracking GPS)
-                  Card(
-                    elevation: 1.5,
-                    color: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    child: Padding(
+      body: Column(
+        children: [
+          // Selector de Bandeja: Corte vs Reconexion
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Center(child: Text('Cortes')),
+                    selected: _tipoActividad == 'Corte',
+                    selectedColor: const Color(0xFF0F6856),
+                    labelStyle: TextStyle(
+                      color: _tipoActividad == 'Corte' ? Colors.white : const Color(0xFF1E293B),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                    onSelected: (_) {
+                      if (_tipoActividad != 'Corte') {
+                        setState(() => _tipoActividad = 'Corte');
+                        _cargarOrdenes();
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ChoiceChip(
+                    label: const Center(child: Text('Reconexiones')),
+                    selected: _tipoActividad == 'Reconexion',
+                    selectedColor: const Color(0xFF0F6856),
+                    labelStyle: TextStyle(
+                      color: _tipoActividad == 'Reconexion' ? Colors.white : const Color(0xFF1E293B),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                    onSelected: (_) {
+                      if (_tipoActividad != 'Reconexion') {
+                        setState(() => _tipoActividad = 'Reconexion');
+                        _cargarOrdenes();
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF0F6856)))
+                : RefreshIndicator(
+                    onRefresh: _cargarOrdenes,
+                    color: const Color(0xFF0F6856),
+                    child: ListView(
                       padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '${_ordenes.length} cortes asignados',
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF1E293B),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: _monitoreoActivo
-                                      ? const Color(0xFFD1FAE5)
-                                      : const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: _monitoreoActivo
-                                        ? const Color(0xFFA7F3D0)
-                                        : const Color(0xFFE2E8F0),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Tarjeta de Control de Recorrido (Tracking GPS)
+                        Card(
+                          elevation: 1.5,
+                          color: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Container(
-                                      width: 7,
-                                      height: 7,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: _monitoreoActivo
-                                            ? const Color(0xFF10B981)
-                                            : const Color(0xFF94A3B8),
+                                    Text(
+                                      esReconexion
+                                          ? '${_ordenes.length} reconexiones asignadas'
+                                          : '${_ordenes.length} cortes asignados',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF1E293B),
                                       ),
                                     ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      _monitoreoActivo
-                                          ? 'En recorrido activo'
-                                          : 'Monitoreo detenido',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
                                         color: _monitoreoActivo
-                                            ? const Color(0xFF065F46)
-                                            : const Color(0xFF64748B),
+                                            ? const Color(0xFFD1FAE5)
+                                            : const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: _monitoreoActivo
+                                              ? const Color(0xFFA7F3D0)
+                                              : const Color(0xFFE2E8F0),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 7,
+                                            height: 7,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: _monitoreoActivo
+                                                  ? const Color(0xFF10B981)
+                                                  : const Color(0xFF94A3B8),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            _monitoreoActivo
+                                                ? 'En recorrido activo'
+                                                : 'Monitoreo detenido',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: _monitoreoActivo
+                                                  ? const Color(0xFF065F46)
+                                                  : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: _toggleRecorrido,
+                                    icon: Icon(
+                                      _monitoreoActivo ? Icons.stop_circle : Icons.navigation,
+                                      size: 18,
+                                    ),
+                                    label: Text(
+                                      _monitoreoActivo
+                                          ? 'DETENER RECORRIDO'
+                                          : 'INICIAR RECORRIDO',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.8,
+                                      ),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _monitoreoActivo
+                                          ? const Color(0xFFDC2626)
+                                          : const Color(0xFF0F6856),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      elevation: 1,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: _toggleRecorrido,
-                              icon: Icon(
-                                _monitoreoActivo ? Icons.stop_circle : Icons.navigation,
-                                size: 18,
+                        ),
+                        const SizedBox(height: 12),
+                        if (_errorMensaje != null)
+                          Card(
+                            color: const Color(0xFFFEF2F2),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Text(
+                                _errorMensaje!,
+                                style: const TextStyle(color: Color(0xFF991B1B), fontSize: 13),
                               ),
-                              label: Text(
-                                _monitoreoActivo
-                                    ? 'DETENER RECORRIDO'
-                                    : 'INICIAR RECORRIDO',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.8,
-                                ),
+                            ),
+                          )
+                        else if (_ordenes.isEmpty)
+                          Card(
+                            color: Colors.white,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
+                              child: Column(
+                                children: [
+                                  const Icon(Icons.check_circle_outline, size: 42, color: Color(0xFF0F6856)),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'No existen órdenes pendientes de $_tipoActividad para $tecnicoNombre.',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF475569),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _monitoreoActivo
-                                    ? const Color(0xFFDC2626)
-                                    : const Color(0xFF0F6856),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                elevation: 1,
+                            ),
+                          )
+                        else ...[
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                            child: Text(
+                              'SECUENCIA ÓPTIMA DE VISITAS (DIJKSTRA)',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF64748B),
+                                letterSpacing: 0.5,
                               ),
                             ),
                           ),
+                          const SizedBox(height: 6),
+                          ..._ordenes.map((item) => _buildTarjetaOrden(item)),
                         ],
-                      ),
+                      ],
                     ),
                   ),
-
-                  const SizedBox(height: 12),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    child: Text(
-                      'SECUENCIA ÓPTIMA DE VISITAS (DIJKSTRA)',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF64748B),
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-
-                  // Lista de Tarjetas de Trabajo
-                  ..._ordenes.map((item) => _buildTarjetaOrden(item)),
-                ],
-              ),
-            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildTarjetaOrden(OrdenTrabajo item) {
-    bool ejecutada = item.estadoOrden == 'Cortado' || item.estadoOrden == 'Observado';
+    bool ejecutada = item.estadoOrden == 'Cortado' ||
+        item.estadoOrden == 'Reconectado' ||
+        item.estadoOrden == 'Observado';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -314,7 +458,6 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Círculo Verde Numerado a la Izquierda
               Container(
                 width: 38,
                 height: 38,
@@ -342,8 +485,6 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-
-              // Datos del Socio / Abonado
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,19 +542,9 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
                         fontFamily: 'monospace',
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      item.estadoRuta,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontStyle: FontStyle.italic,
-                        color: Color(0xFF94A3B8),
-                      ),
-                    ),
                   ],
                 ),
               ),
-
               const Icon(
                 Icons.chevron_right,
                 color: Color(0xFF94A3B8),

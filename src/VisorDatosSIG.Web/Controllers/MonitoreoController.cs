@@ -24,7 +24,9 @@ public class MonitoreoController : Controller
         ViewBag.Fecha = fecha ?? "2026-09-26";
         ViewBag.Trabajador = trabajador ?? "Pedro";
         ViewBag.Actividad = actividad ?? "Corte";
-        ViewBag.Trabajadores = new List<string> { "Pedro", "Marco Alejandro", "Juan", "Todos" };
+        var tecnicos = await _routingService.ObtenerTecnicosActivosAsync();
+        if (!tecnicos.Contains("Todos")) tecnicos.Add("Todos");
+        ViewBag.Trabajadores = tecnicos;
 
         var monitoreo = await _routingService.ObtenerMonitoreoPersonalAsync(fecha, trabajador, actividad);
         return View(monitoreo);

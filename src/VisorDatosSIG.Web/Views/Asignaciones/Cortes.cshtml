@@ -1,12 +1,35 @@
 @{
     ViewData["Title"] = "Asignación de Cortes";
-    var tecnicos = ViewBag.Tecnicos as List<string> ?? new List<string> { "Marco Alejandro", "Pedro" };
+    var tecnicos = ViewBag.Tecnicos as List<string> ?? new List<string> { "Pedro", "Juan", "operador", "admin" };
 }
 
-<div class="d-flex w-100 position-relative" style="height: calc(100vh - 65px); overflow: hidden; background: #F4F7F6;">
+@section Styles {
+    <style>
+        .asig-shell { min-height: calc(100vh - 65px); background: #F4F7F6; }
+        .asig-sidebar { width: 100%; z-index: 1000; background: #FFFFFF; }
+        .asig-map-wrap { min-height: 60vh; height: 60vh; }
+        @@media (min-width: 992px) {
+            .asig-shell { height: calc(100vh - 65px); overflow: hidden; }
+            .asig-sidebar { width: 380px; min-width: 340px; height: 100%; overflow-y: auto; }
+            .asig-map-wrap { height: 100%; }
+        }
+    </style>
+}
+
+<div class="d-flex flex-column flex-lg-row w-100 position-relative asig-shell">
+    <!-- Barra colapsable en móvil -->
+    <div class="d-flex d-lg-none justify-content-between align-items-center px-3 py-2 bg-white border-bottom shadow-sm">
+        <span class="fw-bold small" style="color: #0F6856;">
+            <i class="bi bi-compass-fill me-1"></i> Asignación de cortes
+        </span>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarAsignacion" aria-expanded="true" aria-controls="sidebarAsignacion">
+            <i class="bi bi-sliders me-1"></i> Parámetros y ruta
+        </button>
+    </div>
+
     <!-- Panel Lateral Izquierdo -->
-    <aside id="sidebarAsignacion" class="d-flex flex-column bg-white border-end shadow-sm" style="width: 380px; min-width: 340px; z-index: 1000; overflow-y: auto;">
-        <div class="p-3 border-bottom" style="background: #FAF9F6;">
+    <aside id="sidebarAsignacion" class="collapse show d-lg-flex flex-column border-end shadow-sm asig-sidebar">
+        <div class="p-3 border-bottom d-none d-lg-block" style="background: #FAF9F6;">
             <div class="fw-bold small text-uppercase" style="color: #0F6856; letter-spacing: 0.5px;">
                 <i class="bi bi-compass-fill me-1"></i> PLANIFICACIÓN OPERATIVA
             </div>
@@ -81,7 +104,7 @@
                 <span id="lblContadorRuta" class="badge bg-light text-dark border font-monospace" style="font-size: 0.72rem;">0 puntos</span>
             </div>
 
-            <div id="listaAsignaciones" class="flex-grow-1 overflow-y-auto" style="max-height: calc(100vh - 480px);">
+            <div id="listaAsignaciones" class="flex-grow-1 overflow-y-auto" style="max-height: 360px;">
                 <div class="text-center text-muted py-4 small">
                     Haga clic en "Calcular ruta óptima" para generar la secuencia de visitas sobre dbo.Vias.
                 </div>
@@ -90,7 +113,7 @@
     </aside>
 
     <!-- Contenedor del Mapa Leaflet -->
-    <div id="mapAsignacionContainer" class="flex-grow-1 position-relative" style="height: 100%;">
+    <div id="mapAsignacionContainer" class="flex-grow-1 position-relative asig-map-wrap">
         <!-- Mensaje flotante superior -->
         <div id="msgFlotanteMapa" class="position-absolute shadow-sm px-3 py-1 bg-white border rounded small fw-semibold" style="top: 14px; left: 60px; z-index: 1000; color: #0F6856; border-color: #B8E2D8 !important;">
             <i class="bi bi-cursor-fill me-1 text-primary"></i> Pulse en el mapa para establecer el punto de partida
@@ -119,6 +142,11 @@
     document.addEventListener("DOMContentLoaded", function () {
         initMapaAsignacion();
         cambiarTecnico();
+        const sidebarEl = document.getElementById('sidebarAsignacion');
+        if (sidebarEl) {
+            sidebarEl.addEventListener('shown.bs.collapse', () => mapAsig && mapAsig.invalidateSize());
+            sidebarEl.addEventListener('hidden.bs.collapse', () => mapAsig && mapAsig.invalidateSize());
+        }
     });
 
     function initMapaAsignacion() {

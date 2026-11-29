@@ -58,10 +58,11 @@
 ### 2.3 Pantalla 1.3: Visor Catastral 3D (Mapa3D.aspx)
 - **Ruta:** `/Mapa3D` o `/Mapa3D.aspx`
 - **Instrucciones:**
+  - **Buscador Rapido:** Ingrese un Codigo Fijo o nombre del titular en el panel izquierdo para localizar y centrar la camara directamente sobre el inmueble.
   - **Alternancia 2D / 3D:** Pulse *Vista 3D* para inclinar la camara a 60 grados con perspectiva axonométrica, o *Vista 2D* para vista cenital.
   - **Manipulacion:** Clic derecho y arrastrar para inclinar y rotar azimutalmente. Clic izquierdo para desplazar y rueda para zoom.
-  - **Selector de Mapa de Fondo:** Elija *OpenStreetMap* para cartografia base completa o *Sin fondo* para desplegar un lienzo gris claro tecnico neutro donde resaltan unicamente las geometrias vectoriales.
-  - **Capas Vectoriales:** Checkboxes independientes para Manzanas (salmon `#F87171`), Lotes (naranja `#FBBF24`), Vias (`#475569`) y Codigos Fijos clasificados por estado.
+  - **Selector de Mapa de Fondo:** Elija *OpenStreetMap*, *Google Maps (Calles / Hibrido)* o *Sin fondo* para desplegar un lienzo gris claro tecnico neutro donde resaltan unicamente las geometrias vectoriales.
+  - **Capas Vectoriales:** Checkboxes independientes para Manzanas (salmon `#F87171`), Lotes (naranja `#FBBF24`), Vias (`#475569`), Dimensiones y superficie (etiquetas de lotes) y Codigos Fijos clasificados por estado.
 
 ### 2.4 Pantalla 1.4: Asignacion de Cortes (AsigCortes.aspx)
 - **Ruta:** `/Asignaciones/Cortes` o `/AsigCortes.aspx`
@@ -98,15 +99,15 @@
 ### 3.1 Pantalla 2.1: Login Movil
 - Ingrese su usuario y contrasena asignados (ejemplo: `Pedro`) y presione **INICIAR SESION**.
 
-### 3.2 Pantalla 2.2: Bandeja de Cortes Pendientes
-- Presenta el encabezado con el tecnico activo y el contador de carga (*9 cortes asignados*).
-- Presione el boton **INICIAR RECORRIDO** para activar el servicio de rastreo GPS en segundo plano (emision cada 120 segundos).
-- Toque la tarjeta de la orden a intervenir (ordenadas en secuencia optima #1, #2, ... #9).
+### 3.2 Pantalla 2.2: Bandeja de Ordenes Pendientes (Cortes y Reconexiones)
+- Presenta el selector superior para alternar entre **Cortes** y **Reconexiones** asignadas al tecnico activo.
+- Presione el boton **INICIAR RECORRIDO** para activar el servicio de rastreo GPS real del dispositivo en segundo plano (emision cada 120 segundos).
+- Toque la tarjeta de la orden a intervenir (ordenadas en secuencia optima #1, #2, ... #N).
 
 ### 3.3 Pantalla 2.3: Formulario de Ejecucion de Orden en Campo
-- **Datos del Abonado:** Visualiza el nombre (ej. ESPINOZA ETANISLAO), codigo fijo (1702) y saldo adeudado.
-- **Boton NAVEGAR:** Abre Google Maps para guiar el vehiculo hasta el predio con indicaciones giro a giro.
-- **Boton OBTENER GPS:** Adquiere las coordenadas actuales del dispositivo. **Paso obligatorio anti-fraude:** el sistema valida que la distancia al medidor sea menor a 150 metros.
-- **Lectura y Resultado:** Ingrese la lectura actual y seleccione *Cortado* u *Observado* (para motivos justificados como casa cerrada o perro bravo).
-- **Evidencia Fotografica:** Capture hasta 3 fotografias del medidor y precinto.
-- **Finalizacion:** Presione **GUARDAR RESULTADO DEL CORTE** para registrar la ejecucion y retornar a la bandeja.
+- **Datos del Abonado:** Visualiza el nombre, codigo fijo, coordenadas de destino y distancia en metros desde la ubicacion actual.
+- **Boton NAVEGAR:** Abre directamente Google Maps en el telefono para guiar el vehiculo hasta el predio con indicaciones giro a giro.
+- **Boton OBTENER GPS:** Adquiere la lectura real del sensor GPS del dispositivo y calcula la distancia al destino. **Paso obligatorio anti-fraude:** tanto la app como el servidor validan que la distancia al medidor no exceda los 150 metros.
+- **Lectura y Resultado:** Ingrese la lectura actual y seleccione *Cortado* / *Reconectado* u *Observado* (para motivos justificados como casa cerrada o perro bravo).
+- **Evidencia Fotografica:** Abre la camara real del telefono para capturar hasta 3 fotografias del medidor y precinto.
+- **Finalizacion:** Presione **GUARDAR RESULTADO** para registrar la ejecucion y retornar a la bandeja.

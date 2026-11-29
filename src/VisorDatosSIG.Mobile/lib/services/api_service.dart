@@ -27,12 +27,11 @@ class ApiService {
 
   static Future<bool> login(String usuario, String password) async {
     final urlsToTry = <String>[
-      'http://10.145.172.68:5000',
       baseUrl,
+      'http://192.168.1.10:5000',
+      'http://10.0.2.2:5000',
       'http://127.0.0.1:5000',
       'http://localhost:5000',
-      'http://192.168.1.13:5000',
-      'http://10.0.2.2:5000',
     ];
 
     for (final url in urlsToTry.toSet()) {
@@ -49,8 +48,8 @@ class ApiService {
         if (res.statusCode == 200) {
           baseUrl = url;
           final rawCookies = res.headers['set-cookie'];
-          if (rawCookies != null) {
-            sessionCookie = rawCookies;
+          if (rawCookies != null && rawCookies.isNotEmpty) {
+            sessionCookie = rawCookies.split(';').first.trim();
           }
 
           final data = jsonDecode(res.body);
@@ -153,105 +152,36 @@ class ApiService {
     }
   }
 
-  static Future<List<OrdenTrabajo>> obtenerCortesPendientes({String? usuario}) async {
+  static Future<List<OrdenTrabajo>> obtenerCortesPendientes({
+    String? usuario,
+    String tipoActividad = 'Corte',
+  }) async {
     final user = usuario ?? currentUserSession?.login ?? 'Pedro';
+    final headers = <String, String>{};
+    if (sessionCookie != null) {
+      headers['Cookie'] = sessionCookie!;
+    }
+
     try {
-      final res = await http.get(
-        Uri.parse('$baseUrl/api/asignaciones/pendientes?usuario=${Uri.encodeComponent(user)}&tipo=Corte'),
-      ).timeout(const Duration(seconds: 4));
+      final res = await http
+          .get(
+            Uri.parse(
+              '$baseUrl/api/asignaciones/pendientes?usuario=${Uri.encodeComponent(user)}&tipo=${Uri.encodeComponent(tipoActividad)}',
+            ),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 5));
 
       if (res.statusCode == 200) {
         final List data = jsonDecode(res.body);
-        if (data.isNotEmpty) {
-          return data.map((x) => OrdenTrabajo.fromJson(x as Map<String, dynamic>)).toList();
-        }
+        return data
+            .map((x) => OrdenTrabajo.fromJson(x as Map<String, dynamic>, tipoActividad: tipoActividad))
+            .toList();
       }
-    } catch (_) {}
-
-    // Fallback realista con los 9 cortes oficiales del pliego (encabezado por ESPINOZA ETANISLAO 1702)
-    return [
-      OrdenTrabajo(
-        idDetalle: 1,
-        ordenSecuencia: 1,
-        codFijo: 1702,
-        nombreTitular: 'ESPINOZA ETANISLAO',
-        destinoLat: -16.378061,
-        destinoLon: -60.965210,
-        estadoRuta: 'Traslado pendiente de cálculo',
-      ),
-      OrdenTrabajo(
-        idDetalle: 2,
-        ordenSecuencia: 2,
-        codFijo: 6107,
-        nombreTitular: 'RIVERO SOLETO FEDERICO',
-        destinoLat: -16.378500,
-        destinoLon: -60.964200,
-        estadoRuta: 'Traslado pendiente de cálculo',
-      ),
-      OrdenTrabajo(
-        idDetalle: 3,
-        ordenSecuencia: 3,
-        codFijo: 1910,
-        nombreTitular: 'ZEBALLOS JUSTINIANO JULIA ELVY',
-        destinoLat: -16.378900,
-        destinoLon: -60.963500,
-        estadoRuta: 'Traslado pendiente de cálculo',
-      ),
-      OrdenTrabajo(
-        idDetalle: 4,
-        ordenSecuencia: 4,
-        codFijo: 2415,
-        nombreTitular: 'JUSTINIANO SUAREZ CARLOS',
-        destinoLat: -16.379200,
-        destinoLon: -60.962800,
-        estadoRuta: 'Traslado pendiente de cálculo',
-      ),
-      OrdenTrabajo(
-        idDetalle: 5,
-        ordenSecuencia: 5,
-        codFijo: 3042,
-        nombreTitular: 'VACA CHUVE MARGARITA',
-        destinoLat: -16.379500,
-        destinoLon: -60.962100,
-        estadoRuta: 'Traslado pendiente de cálculo',
-      ),
-      OrdenTrabajo(
-        idDetalle: 6,
-        ordenSecuencia: 6,
-        codFijo: 3580,
-        nombreTitular: 'PEREDO ANTELO JORGE',
-        destinoLat: -16.379800,
-        destinoLon: -60.961500,
-        estadoRuta: 'Traslado pendiente de cálculo',
-      ),
-      OrdenTrabajo(
-        idDetalle: 7,
-        ordenSecuencia: 7,
-        codFijo: 4120,
-        nombreTitular: 'SUAREZ MENDOZA PATRICIA',
-        destinoLat: -16.380200,
-        destinoLon: -60.960800,
-        estadoRuta: 'Traslado pendiente de cálculo',
-      ),
-      OrdenTrabajo(
-        idDetalle: 8,
-        ordenSecuencia: 8,
-        codFijo: 4890,
-        nombreTitular: 'GUTIERREZ ROJAS RICARDO',
-        destinoLat: -16.380600,
-        destinoLon: -60.960100,
-        estadoRuta: 'Traslado pendiente de cálculo',
-      ),
-      OrdenTrabajo(
-        idDetalle: 9,
-        ordenSecuencia: 9,
-        codFijo: 5210,
-        nombreTitular: 'ALVAREZ PINTO HERNAN',
-        destinoLat: -16.381000,
-        destinoLon: -60.959400,
-        estadoRuta: 'Traslado pendiente de cálculo',
-      ),
-    ];
+      throw Exception('Error HTTP ${res.statusCode}');
+    } catch (e) {
+      rethrow;
+    }
   }
 
   static Future<bool> enviarTelemetriaGps({
@@ -264,9 +194,13 @@ class ApiService {
     String? estado,
   }) async {
     try {
+      final headers = <String, String>{'Content-Type': 'application/json'};
+      if (sessionCookie != null) {
+        headers['Cookie'] = sessionCookie!;
+      }
       final res = await http.post(
         Uri.parse('$baseUrl/api/monitoreo/posicion'),
-        headers: {'Content-Type': 'application/json'},
+        headers: headers,
         body: jsonEncode({
           'Usuario': usuario,
           'Latitud': lat,
@@ -283,7 +217,7 @@ class ApiService {
     }
   }
 
-  static Future<bool> ejecutarOrdenCorte({
+  static Future<(bool success, String mensaje)> ejecutarOrdenCorte({
     required int idDetalle,
     required int codFijo,
     required String estadoOrden,
@@ -295,9 +229,13 @@ class ApiService {
     List<String>? fotosBase64,
   }) async {
     try {
+      final headers = <String, String>{'Content-Type': 'application/json'};
+      if (sessionCookie != null) {
+        headers['Cookie'] = sessionCookie!;
+      }
       final res = await http.post(
         Uri.parse('$baseUrl/api/ordenes/ejecutar'),
-        headers: {'Content-Type': 'application/json'},
+        headers: headers,
         body: jsonEncode({
           'IdDetalle': idDetalle,
           'CodFijo': codFijo,
@@ -309,10 +247,17 @@ class ApiService {
           'PrecisionGPS': precisionGPS ?? 4.0,
           'FotografiasBase64': fotosBase64 ?? [],
         }),
-      ).timeout(const Duration(seconds: 6));
-      return res.statusCode == 200;
-    } catch (_) {
-      return false;
+      ).timeout(const Duration(seconds: 8));
+
+      final body = res.body.isNotEmpty ? jsonDecode(res.body) : null;
+      final msg = body is Map && body['mensaje'] != null
+          ? body['mensaje'].toString()
+          : (res.statusCode == 200
+              ? 'Orden registrada correctamente.'
+              : 'Error HTTP ${res.statusCode} al registrar la orden.');
+      return (res.statusCode == 200, msg);
+    } catch (e) {
+      return (false, 'Sin conexión con el servidor: $e');
     }
   }
 }
