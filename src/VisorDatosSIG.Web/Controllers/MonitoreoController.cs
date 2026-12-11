@@ -19,7 +19,7 @@ public class MonitoreoController : Controller
     [Route("MonitoreoPersonal.aspx")]
     [Route("MoniCortes.aspx")]
     [Route("MoniReconexion.aspx")]
-    public async Task<IActionResult> Personal(string? fecha = "2026-09-26", string? trabajador = null, string? actividad = "Corte")
+    public async Task<IActionResult> Personal(string? fecha = "2026-10-18", string? trabajador = null, string? actividad = "Corte")
     {
         bool esPlanificador = User.IsInRole("Administrador") || User.IsInRole("Operador");
         string targetActividad;
@@ -27,7 +27,7 @@ public class MonitoreoController : Controller
 
         if (!esPlanificador)
         {
-            targetTrabajador = User.Identity?.Name ?? "Pedro";
+            targetTrabajador = User.Identity?.Name ?? "carlos.mendez";
             targetActividad = User.IsInRole("Cortador") ? "Corte" : "Reconexión";
             ViewBag.Trabajadores = new List<string> { targetTrabajador };
         }
@@ -45,7 +45,7 @@ public class MonitoreoController : Controller
 
             if (tecnicos.Count == 0)
             {
-                tecnicos.Add(esReconexion ? "Juan" : "Pedro");
+                tecnicos.Add(esReconexion ? "sofia.vargas" : "carlos.mendez");
             }
             if (!tecnicos.Contains("Todos"))
             {
@@ -60,7 +60,7 @@ public class MonitoreoController : Controller
         }
 
         ViewBag.EsPlanificador = esPlanificador;
-        ViewBag.Fecha = fecha ?? "2026-09-26";
+        ViewBag.Fecha = fecha ?? "2026-10-18";
         ViewBag.Trabajador = targetTrabajador;
         ViewBag.Actividad = targetActividad;
 

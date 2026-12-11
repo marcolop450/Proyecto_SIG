@@ -1,27 +1,27 @@
 :root {
-  --bg-main: #FAF9F5;
+  --bg-main: #F8FAFC;
   --bg-card: #FFFFFF;
-  --bg-card-alt: #F5F3EC;
-  --bg-sidebar: #24382B;
-  --bg-sidebar-hover: #2E4636;
-  --bg-sidebar-active: #1F382B;
-  --text-main: #2C2D2A;
-  --text-muted: #575A53;
-  --text-sidebar: #E5E2D8;
-  --border-color: #E2DFD6;
-  --border-dark: #C9C5B9;
+  --bg-card-alt: #F1F5F9;
+  --bg-sidebar: #1E293B;
+  --bg-sidebar-hover: #334155;
+  --bg-sidebar-active: #2563EB;
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+  --text-sidebar: #E2E8F0;
+  --border-color: #E2E8F0;
+  --border-dark: #CBD5E1;
   
-  --primary: #2E4636;          /* Verde Bosque Chiquitano Oficial */
-  --primary-hover: #1F382B;
-  --accent-gold: #C89D3C;        /* Dorado Ocre / Bronce Chiquitano */
-  --accent-gold-hover: #B88B2A;
-  --accent-warm: #A86B32;        /* Terracota Chiquitano */
-  --status-normal: #0D8258;      /* Verde accesible WCAG AA */
-  --status-corte: #D97706;       /* Ámbar accesible WCAG AA */
-  --status-cortado: #DC2626;     /* Rojo accesible WCAG AA */
+  --primary: #2563EB;          /* HidroRed SIG Azul Cívico */
+  --primary-hover: #1D4ED8;
+  --accent-gold: #3B82F6;
+  --accent-gold-hover: #2563EB;
+  --accent-warm: #D97706;
+  --status-normal: #16A34A;
+  --status-corte: #D97706;
+  --status-cortado: #DC2626;
   
-  --shadow-sm: 0 1px 3px rgba(40, 35, 30, 0.06);
-  --shadow-md: 0 4px 10px rgba(40, 35, 30, 0.08);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 10px rgba(15, 23, 42, 0.08);
 }
 
 body {
@@ -355,7 +355,7 @@ body {
    Estilos Navbar Superior Oficial (Diseño VisorDatosSIG)
    ========================================================== */
 .navbar-sig {
-  background-color: #24382B;
+  background-color: #1E3A8A;
   border-bottom: 2px solid var(--accent-gold);
   color: #FFFFFF;
   padding: 0.45rem 1.25rem;
@@ -377,7 +377,7 @@ body {
 .brand-icon-box {
   width: 36px;
   height: 36px;
-  background: linear-gradient(135deg, #2E4636 0%, #1F382B 100%);
+  background: linear-gradient(135deg, #2563EB 0%, #1E40AF 100%);
   border: 1px solid var(--accent-gold);
   border-radius: 6px;
   display: flex;
@@ -420,7 +420,7 @@ body {
 
 .nav-link-sig.active {
   color: #FFFFFF;
-  background-color: #1F382B;
+  background-color: #1E40AF;
   border: 1px solid var(--accent-gold);
   font-weight: 600;
 }
@@ -454,7 +454,7 @@ body {
 }
 
 .btn-sig-chiquitano {
-  background-color: #2E4636;
+  background-color: #2563EB;
   color: #FFFFFF;
   border: 1px solid var(--accent-gold);
   font-weight: 600;
@@ -462,7 +462,7 @@ body {
 }
 
 .btn-sig-chiquitano:hover {
-  background-color: #1F382B;
+  background-color: #1E40AF;
   color: #FFFFFF;
 }
 
@@ -551,7 +551,7 @@ body {
 }
 
 .ficha-header {
-  background: #2E4636;
+  background: #2563EB;
   border-bottom: 2px solid var(--accent-gold);
   color: #FFFFFF;
   padding: 0.65rem 1rem;

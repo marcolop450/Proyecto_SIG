@@ -6,10 +6,10 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F3EC),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('Acerca del Sistema'),
-        backgroundColor: const Color(0xFF2E4636),
+        backgroundColor: const Color(0xFF2563EB),
         foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
@@ -30,7 +30,7 @@ class AboutScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'VisorDatosSIG Móvil 2026',
+                      'HidroRed Móvil 2026',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF2C2D2A)),
                     ),
                     SizedBox(height: 4),
@@ -92,7 +92,7 @@ class AboutScreen extends StatelessWidget {
           Container(
             width: 20,
             alignment: Alignment.center,
-            child: Text(num, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF2E4636))),
+            child: Text(num, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF2563EB))),
           ),
           const SizedBox(width: 8),
           Expanded(

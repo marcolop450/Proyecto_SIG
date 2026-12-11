@@ -1,11 +1,11 @@
 @{
     ViewData["Title"] = "Asignación de Reconexión";
-    var tecnicos = ViewBag.Tecnicos as List<string> ?? new List<string> { "Juan" };
+    var tecnicos = ViewBag.Tecnicos as List<string> ?? new List<string> { "sofia.vargas" };
 }
 
 @section Styles {
     <style>
-        .recon-shell { min-height: calc(100vh - 65px); background: #F4F7F6; }
+        .recon-shell { min-height: calc(100vh - 65px); background: #F8FAFC; }
         .recon-sidebar { width: 100%; z-index: 1000; background: #FFFFFF; }
         .recon-map-wrap { min-height: 60vh; height: 60vh; }
         @@media (min-width: 992px) {
@@ -19,7 +19,7 @@
 <div class="d-flex flex-column flex-lg-row w-100 position-relative recon-shell">
     <!-- Barra colapsable en móvil -->
     <div class="d-flex d-lg-none justify-content-between align-items-center px-3 py-2 bg-white border-bottom shadow-sm">
-        <span class="fw-bold small" style="color: #0F6856;">
+        <span class="fw-bold small" style="color: #2563EB;">
             <i class="bi bi-arrow-repeat me-1"></i> Asignación de reconexión
         </span>
         <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarReconexion" aria-expanded="true" aria-controls="sidebarReconexion">
@@ -29,8 +29,8 @@
 
     <!-- Panel Lateral Izquierdo -->
     <aside id="sidebarReconexion" class="collapse show d-lg-flex flex-column border-end shadow-sm recon-sidebar">
-        <div class="p-3 border-bottom d-none d-lg-block" style="background: #FAF9F6;">
-            <div class="fw-bold small text-uppercase" style="color: #0F6856; letter-spacing: 0.5px;">
+        <div class="p-3 border-bottom d-none d-lg-block" style="background: #F8FAFC;">
+            <div class="fw-bold small text-uppercase" style="color: #2563EB; letter-spacing: 0.5px;">
                 <i class="bi bi-arrow-repeat me-1"></i> PLANIFICACIÓN OPERATIVA
             </div>
             <h5 class="fw-bold text-dark mb-1" style="font-size: 1.1rem;">Asignación de reconexión</h5>
@@ -44,7 +44,7 @@
             <div class="mb-3">
                 <label for="selReconectador" class="form-label small fw-bold text-muted mb-1">Usuario reconectador</label>
                 <div class="d-flex align-items-center gap-2">
-                    <select id="selReconectador" class="form-select form-select-sm" style="background: #FAF9F6; border-color: #CBD5E1;" onchange="cambiarTecnicoRecon()">
+                    <select id="selReconectador" class="form-select form-select-sm" style="background: #F8FAFC; border-color: #CBD5E1;" onchange="cambiarTecnicoRecon()">
                         @foreach (var t in tecnicos)
                         {
                             <option value="@t">@t</option>
@@ -78,7 +78,7 @@
 
             <!-- Botones de Acción -->
             <div class="d-grid gap-2">
-                <button type="button" id="btnCalcularRutaRecon" class="btn btn-sm btn-primary py-2 d-flex align-items-center justify-content-center gap-2 shadow-sm" style="background-color: #0F6856; border-color: #0F6856;" onclick="calcularRutaOptimaRecon()">
+                <button type="button" id="btnCalcularRutaRecon" class="btn btn-sm btn-primary py-2 d-flex align-items-center justify-content-center gap-2 shadow-sm" style="background-color: #2563EB; border-color: #2563EB;" onclick="calcularRutaOptimaRecon()">
                     <i class="bi bi-diagram-3-fill"></i>
                     <span>Calcular ruta óptima</span>
                 </button>
@@ -115,7 +115,7 @@
     <!-- Contenedor del Mapa Leaflet -->
     <div id="mapReconexionContainer" class="flex-grow-1 position-relative recon-map-wrap">
         <!-- Mensaje flotante superior -->
-        <div id="msgFlotanteMapaRecon" class="position-absolute shadow-sm px-3 py-1 bg-white border rounded small fw-semibold" style="top: 14px; left: 60px; z-index: 1000; color: #0F6856; border-color: #B8E2D8 !important;">
+        <div id="msgFlotanteMapaRecon" class="position-absolute shadow-sm px-3 py-1 bg-white border rounded small fw-semibold" style="top: 14px; left: 60px; z-index: 1000; color: #2563EB; border-color: #BFDBFE !important;">
             <i class="bi bi-cursor-fill me-1 text-primary"></i> Pulse en el mapa para establecer el punto de partida
         </div>
 

@@ -33,10 +33,10 @@
     <!-- Tabla de Usuarios Registrados -->
     <div class="col-lg-7">
         <div class="card shadow-sm border-0 h-100" style="background: #FFFFFF; border: 1px solid #E2DFD6 !important; border-radius: 8px;">
-            <div class="card-header py-3 px-3 px-md-4 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #FAF9F5; border-bottom: 1px solid #E2DFD6;">
+            <div class="card-header py-3 px-3 px-md-4 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #F8FAFC; border-bottom: 1px solid #E2DFD6;">
                 <div class="d-flex align-items-center gap-2">
                     <h6 class="m-0 fw-bold" style="color: #2C2D2A;">Cuentas de Usuario Activas</h6>
-                    <span class="badge" style="background-color: #2E4636; color: #FFFFFF;" id="lblTotalUsuarios">@Model.Count() Registros</span>
+                    <span class="badge" style="background-color: #2563EB; color: #FFFFFF;" id="lblTotalUsuarios">@Model.Count() Registros</span>
                 </div>
                 <div class="input-group input-group-sm" style="max-width: 240px;">
                     <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
@@ -45,7 +45,7 @@
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle m-0" id="tablaUsuarios">
-                    <thead style="background: #FAF9F5; border-bottom: 2px solid #E2DFD6;">
+                    <thead style="background: #F8FAFC; border-bottom: 2px solid #E2DFD6;">
                         <tr>
                             <th class="ps-3" style="width: 50px;">ID</th>
                             <th>Cuenta (Login)</th>
@@ -59,7 +59,7 @@
                         {
                             <tr>
                                 <td class="ps-3 text-muted font-monospace">@u.IdUsuario</td>
-                                <td><code class="px-2 py-1 rounded fw-bold" style="background: #F1EFEA; color: #2E4636;">@u.Login</code></td>
+                                <td><code class="px-2 py-1 rounded fw-bold" style="background: #F1EFEA; color: #2563EB;">@u.Login</code></td>
                                 <td class="fw-semibold text-dark">@u.Nombre</td>
                                 <td>
                                     @if (!string.IsNullOrEmpty(u.RolesAsignados))
@@ -68,7 +68,7 @@
                                         {
                                             var rolTrim = rol.Trim();
                                             var badgeStyle = rolTrim switch {
-                                                "Administrador" => "background-color: #24382B; color: #FFFFFF;",
+                                                "Administrador" => "background-color: #1E3A8A; color: #FFFFFF;",
                                                 "Lecturador" => "background-color: #D1FAE5; color: #065F46; border: 1px solid #A7F3D0;",
                                                 "Cortador" => "background-color: #FEE2E2; color: #991B1B; border: 1px solid #FECACA;",
                                                 "Catastro" => "background-color: #FEF3C7; color: #78350F; border: 1px solid #FDE68A;",
@@ -104,7 +104,7 @@
     <!-- Catálogo de Roles Oficiales -->
     <div class="col-lg-5">
         <div class="card shadow-sm border-0 h-100" style="background: #FFFFFF; border: 1px solid #E2DFD6 !important; border-radius: 8px;">
-            <div class="card-header py-3 px-3 px-md-4 d-flex justify-content-between align-items-center" style="background: #FAF9F5; border-bottom: 1px solid #E2DFD6;">
+            <div class="card-header py-3 px-3 px-md-4 d-flex justify-content-between align-items-center" style="background: #F8FAFC; border-bottom: 1px solid #E2DFD6;">
                 <h6 class="m-0 fw-bold" style="color: #2C2D2A;">Perfiles de Seguridad del Sistema</h6>
                 <span class="badge" style="background: #C89D3C; color: #FFFFFF;">5 Roles</span>
             </div>
@@ -116,7 +116,7 @@
                         {
                             <div class="list-group-item p-3 border-bottom">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <strong style="color: #2E4636;" class="d-flex align-items-center gap-1">
+                                    <strong style="color: #2563EB;" class="d-flex align-items-center gap-1">
                                         <i class="bi bi-shield-check text-primary"></i>
                                         @r.NombreRol
                                     </strong>

@@ -1,13 +1,13 @@
 @model List<VisorDatosSIG.Application.DTOs.PuntoRutaDto>
 @{
     ViewData["Title"] = "Ejecución de Reconexión";
-    string usuario = ViewBag.Usuario as string ?? "Pedro";
+    string usuario = ViewBag.Usuario as string ?? "sofia.vargas";
 }
 
-<div class="container-fluid py-3 px-4" style="background-color: #F4F7F6; min-height: calc(100vh - 65px);">
+<div class="container-fluid py-3 px-4" style="background-color: #F8FAFC; min-height: calc(100vh - 65px);">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-2 border-bottom">
         <div>
-            <h4 class="fw-bold mb-1" style="color: #0F6856;">
+            <h4 class="fw-bold mb-1" style="color: #2563EB;">
                 <i class="bi bi-arrow-repeat me-2"></i>EJECUCIÓN OPERATIVA - Reconexión de Servicio
             </h4>
             <p class="text-muted small mb-0">
@@ -42,7 +42,7 @@
             @if (ViewBag.EsPlanificador == true)
             {
                 <div>
-                    <a asp-controller="Asignaciones" asp-action="Reconexiones" class="btn btn-sm btn-primary" style="background-color: #0F6856; border-color: #0F6856;">
+                    <a asp-controller="Asignaciones" asp-action="Reconexiones" class="btn btn-sm btn-primary" style="background-color: #2563EB; border-color: #2563EB;">
                         <i class="bi bi-plus-circle me-1"></i> Asignar Nuevas Reconexiones
                     </a>
                 </div>
@@ -53,7 +53,7 @@
     {
         <div class="table-responsive bg-white rounded border shadow-sm">
             <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
-                <thead style="background-color: #FAF9F6; border-bottom: 2px solid #E2E8F0;">
+                <thead style="background-color: #F8FAFC; border-bottom: 2px solid #E2E8F0;">
                     <tr>
                         <th style="width: 70px;">Orden</th>
                         <th style="width: 110px;">Código Fijo</th>

@@ -10,7 +10,7 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Cerrar Sesión', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: const Text('¿Está seguro de que desea salir del sistema VisorDatosSIG Móvil?'),
+        content: const Text('¿Está seguro de que desea salir del sistema HidroRed Móvil?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -51,10 +51,10 @@ class ProfileScreen extends StatelessWidget {
         : (isOperador ? const Color(0xFF1E40AF) : const Color(0xFF475569));
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F3EC),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('Perfil de Usuario'),
-        backgroundColor: const Color(0xFF2E4636),
+        backgroundColor: const Color(0xFF2563EB),
         foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
@@ -221,7 +221,7 @@ class ProfileScreen extends StatelessWidget {
               icon: const Icon(Icons.exit_to_app, size: 18),
               label: const Text('Cerrar Sesión'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFAF9F5),
+                backgroundColor: const Color(0xFFFFFFFF),
                 foregroundColor: const Color(0xFFB84A39),
                 elevation: 0,
                 side: const BorderSide(color: Color(0xFFC9C5B9)),
@@ -248,7 +248,7 @@ class ProfileScreen extends StatelessWidget {
           Icon(
             permitido ? Icons.check_circle_outline : Icons.cancel_outlined,
             size: 16,
-            color: permitido ? const Color(0xFF2E4636) : const Color(0xFFB84A39),
+            color: permitido ? const Color(0xFF2563EB) : const Color(0xFFB84A39),
           ),
           const SizedBox(width: 8),
           Expanded(

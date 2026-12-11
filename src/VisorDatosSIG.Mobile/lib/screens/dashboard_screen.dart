@@ -65,10 +65,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final int totalVias = _stats?['totalVias'] as int? ?? 578;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F3EC),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('Inicio · Visor SIG'),
-        backgroundColor: const Color(0xFF2E4636),
+        backgroundColor: const Color(0xFF2563EB),
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -80,7 +80,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _cargarEstadisticas,
-        color: const Color(0xFF2E4636),
+        color: const Color(0xFF2563EB),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
@@ -182,9 +182,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   decoration: InputDecoration(
                     hintText: 'Buscar predio, UV, Mza, Lote o Cód. Fijo...',
                     hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF8C9086)),
-                    prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF2E4636)),
+                    prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF2563EB)),
                     suffixIcon: IconButton(
-                      icon: const Icon(Icons.arrow_forward, size: 18, color: Color(0xFF2E4636)),
+                      icon: const Icon(Icons.arrow_forward, size: 18, color: Color(0xFF2563EB)),
                       onPressed: _ejecutarBusqueda,
                     ),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -233,7 +233,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     valor: '1.109 Total',
                     subtitulo: '$totalManzanas registradas en BD',
                     icono: Icons.grid_view_outlined,
-                    color: const Color(0xFF2E4636),
+                    color: const Color(0xFF2563EB),
                     onTap: () => widget.onNavigate(1), // Ir al visor
                   ),
 
@@ -698,10 +698,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2E4636).withValues(alpha: 0.1),
+                          color: const Color(0xFF2563EB).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Icon(Icons.map_outlined, color: Color(0xFF2E4636), size: 20),
+                        child: const Icon(Icons.map_outlined, color: Color(0xFF2563EB), size: 20),
                       ),
                       title: const Text(
                         'Visor Cartográfico',
@@ -769,13 +769,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFAF9F5),
+                  color: const Color(0xFFFFFFFF),
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: const Color(0xFFE5E2D8)),
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF2E4636)),
+                    Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF2563EB)),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(

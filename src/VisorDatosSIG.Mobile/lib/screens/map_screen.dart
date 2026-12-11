@@ -328,7 +328,7 @@ class _MapScreenState extends State<MapScreen> {
                   const SizedBox(height: 14),
                   const Row(
                     children: [
-                      Icon(Icons.layers, size: 20, color: Color(0xFF2E4636)),
+                      Icon(Icons.layers, size: 20, color: Color(0xFF2563EB)),
                       SizedBox(width: 8),
                       Text(
                         'Capas del Mapa (Estilo Web)',
@@ -377,7 +377,7 @@ class _MapScreenState extends State<MapScreen> {
                     title: const Text('Mostrar Puntos de Suministro', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                     subtitle: const Text('Medidores de agua georreferenciados', style: TextStyle(fontSize: 11, color: Color(0xFF6B6E67))),
                     value: _mostrarPuntosSuministro,
-                    activeThumbColor: const Color(0xFF2E4636),
+                    activeThumbColor: const Color(0xFF2563EB),
                     contentPadding: EdgeInsets.zero,
                     onChanged: (val) {
                       setModalState(() => _mostrarPuntosSuministro = val);
@@ -390,7 +390,7 @@ class _MapScreenState extends State<MapScreen> {
                       title: const Text('Aislar solo predio seleccionado', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                       subtitle: const Text('Oculta los demás puntos para máxima claridad', style: TextStyle(fontSize: 11, color: Color(0xFF6B6E67))),
                       value: _soloSeleccionado,
-                      activeThumbColor: const Color(0xFF2E4636),
+                      activeThumbColor: const Color(0xFF2563EB),
                       contentPadding: EdgeInsets.zero,
                       onChanged: (val) {
                         setModalState(() => _soloSeleccionado = val);
@@ -405,7 +405,7 @@ class _MapScreenState extends State<MapScreen> {
                     child: ElevatedButton(
                       onPressed: () => Navigator.pop(ctx),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2E4636),
+                        backgroundColor: const Color(0xFF2563EB),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -443,13 +443,13 @@ class _MapScreenState extends State<MapScreen> {
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF2E4636).withValues(alpha: 0.08) : Colors.transparent,
+          color: selected ? const Color(0xFF2563EB).withValues(alpha: 0.08) : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: selected ? const Color(0xFF2E4636) : const Color(0xFFE5E2D8)),
+          border: Border.all(color: selected ? const Color(0xFF2563EB) : const Color(0xFFE5E2D8)),
         ),
         child: Row(
           children: [
-            Icon(icono, color: selected ? const Color(0xFF2E4636) : const Color(0xFF6B6E67), size: 22),
+            Icon(icono, color: selected ? const Color(0xFF2563EB) : const Color(0xFF6B6E67), size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -460,7 +460,7 @@ class _MapScreenState extends State<MapScreen> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-                      color: selected ? const Color(0xFF2E4636) : const Color(0xFF2C2D2A),
+                      color: selected ? const Color(0xFF2563EB) : const Color(0xFF2C2D2A),
                     ),
                   ),
                   Text(subtitulo, style: const TextStyle(fontSize: 10, color: Color(0xFF6B6E67))),
@@ -468,7 +468,7 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
             if (selected)
-              const Icon(Icons.check_circle, color: Color(0xFF2E4636), size: 18)
+              const Icon(Icons.check_circle, color: Color(0xFF2563EB), size: 18)
             else
               const Icon(Icons.radio_button_unchecked, color: Color(0xFFC9C5B9), size: 18),
           ],
@@ -538,7 +538,7 @@ class _MapScreenState extends State<MapScreen> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFAF9F5),
+                    color: const Color(0xFFFFFFFF),
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: const Color(0xFFDCD8CC)),
                   ),
@@ -562,7 +562,7 @@ class _MapScreenState extends State<MapScreen> {
                   icon: const Icon(Icons.close, size: 16),
                   label: const Text('Cerrar Ficha'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFAF9F5),
+                    backgroundColor: const Color(0xFFFFFFFF),
                     foregroundColor: const Color(0xFF4B4E47),
                     elevation: 0,
                     side: const BorderSide(color: Color(0xFFC9C5B9)),
@@ -855,9 +855,10 @@ class _MapScreenState extends State<MapScreen> {
       appBar: AppBar(
         title: Text(
           _selectedItem != null ? 'Ubicación de Predio' : 'Visor Cartográfico',
+          style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF2E4636),
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF0F172A),
         actions: [
           IconButton(
             icon: const Icon(Icons.layers_outlined),
@@ -951,7 +952,7 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                     const SizedBox(width: 6),
                   ],
-                  _buildFiltroChip('Todos', 0, const Color(0xFF2E4636)),
+                  _buildFiltroChip('Todos', 0, const Color(0xFF2563EB)),
                   const SizedBox(width: 6),
                   _buildFiltroChip('Normal', 1, const Color(0xFF5E7A4A)),
                   const SizedBox(width: 6),
@@ -1054,7 +1055,7 @@ class _MapScreenState extends State<MapScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF111827).withValues(alpha: 0.94),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF0F6856), width: 1.5),
+                  border: Border.all(color: const Color(0xFF2563EB), width: 1.5),
                   boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 3))],
                 ),
                 child: Row(
@@ -1063,7 +1064,7 @@ class _MapScreenState extends State<MapScreen> {
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                       style: IconButton.styleFrom(
-                        backgroundColor: _simPlaying ? const Color(0xFFD97706) : const Color(0xFF0F6856),
+                        backgroundColor: _simPlaying ? const Color(0xFFD97706) : const Color(0xFF2563EB),
                         foregroundColor: Colors.white,
                       ),
                       tooltip: _simPlaying ? 'Pausar simulación' : 'Simular recorrido',
@@ -1181,7 +1182,7 @@ class _MapScreenState extends State<MapScreen> {
                               icon: const Icon(Icons.info_outline, size: 14),
                               label: const Text('Ficha Detallada', style: TextStyle(fontSize: 11)),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF2E4636),
+                                backgroundColor: const Color(0xFF2563EB),
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
@@ -1190,7 +1191,7 @@ class _MapScreenState extends State<MapScreen> {
                           ),
                           const SizedBox(width: 8),
                           IconButton(
-                            icon: const Icon(Icons.my_location, size: 20, color: Color(0xFF2E4636)),
+                            icon: const Icon(Icons.my_location, size: 20, color: Color(0xFF2563EB)),
                             tooltip: 'Re-centrar en este lote',
                             onPressed: () {
                               if (_selectedItem!.latitud != null && _selectedItem!.longitud != null) {
@@ -1229,7 +1230,7 @@ class _MapScreenState extends State<MapScreen> {
                 // Botón selector de estilo de mapa (Igual a la Web)
                 FloatingActionButton.small(
                   heroTag: 'btnLayers',
-                  backgroundColor: const Color(0xFF2E4636),
+                  backgroundColor: const Color(0xFF2563EB),
                   foregroundColor: Colors.white,
                   tooltip: 'Cambiar estilo de mapa',
                   onPressed: _abrirSelectorCapas,
@@ -1259,7 +1260,7 @@ class _MapScreenState extends State<MapScreen> {
                 FloatingActionButton.small(
                   heroTag: 'btnReset',
                   backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF2E4636),
+                  foregroundColor: const Color(0xFF2563EB),
                   onPressed: () {
                     _mapController.move(const LatLng(-16.377, -60.963), 14.5);
                   },

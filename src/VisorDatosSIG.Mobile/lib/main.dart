@@ -11,24 +11,28 @@ class VisorDatosSigMobileApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'VisorDatosSIG Móvil',
+      title: 'HidroRed Móvil',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2E4636),
-          primary: const Color(0xFF2E4636),
-          secondary: const Color(0xFFC89D3C),
-          surface: const Color(0xFFFAF9F5),
+          seedColor: const Color(0xFF2563EB),
+          primary: const Color(0xFF2563EB),
+          secondary: const Color(0xFF0284C7),
+          surface: const Color(0xFFFFFFFF),
         ),
-        scaffoldBackgroundColor: const Color(0xFFF5F3EC),
+        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
         appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFFFFFFF),
+          foregroundColor: Color(0xFF0F172A),
+          surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: false,
+          shape: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
           titleTextStyle: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
-            color: Colors.white,
+            color: Color(0xFF0F172A),
             letterSpacing: -0.3,
           ),
         ),

@@ -6,10 +6,10 @@ class UserManualScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F3EC),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('Manual de Usuario'),
-        backgroundColor: const Color(0xFF2E4636),
+        backgroundColor: const Color(0xFF2563EB),
         foregroundColor: Colors.white,
       ),
       body: ListView(
@@ -72,7 +72,7 @@ class UserManualScreen extends StatelessWidget {
           _buildSeccionGuia(
             titulo: '4. Visor Cartográfico y Estilos de Mapa',
             icono: Icons.layers_outlined,
-            color: const Color(0xFF2E4636),
+            color: const Color(0xFF2563EB),
             pasos: [
               'Pulse el botón flotante de Capas para alternar entre cartografía Topográfica (OpenTopoMap), Satelital HD (Esri) y Calles Urbano (OpenStreetMap), idéntico a la versión Web.',
               'Al buscar un lote específico, el mapa lo aislará automáticamente con un Pin destacado para que los demás puntos no le confundan la vista.',
@@ -124,7 +124,7 @@ class UserManualScreen extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('• ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF2E4636))),
+                      const Text('• ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF2563EB))),
                       Expanded(
                         child: Text(p, style: const TextStyle(fontSize: 11, height: 1.3, color: Color(0xFF2C2D2A))),
                       ),

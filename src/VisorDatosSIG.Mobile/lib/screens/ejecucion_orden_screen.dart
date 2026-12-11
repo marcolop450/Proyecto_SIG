@@ -16,9 +16,14 @@ class EjecucionOrdenScreen extends StatefulWidget {
 }
 
 class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
+  static const String _demoMeterPngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAaElEQVR4nO3PsQ2CUAAA0b8Mk7m4PZUmFDaEygkMuY+85Aa4N17b59KN/ACgPgCoDwD+FbA81qkCqAOoA6gDqAP49nzvpwYAAAAAAAAAMDOgCqAOoA6gDqDufoCrBFAHUAdQN/KDHwEHKBD5Fr8Z0CMAAAAASUVORK5CYII=';
+
+  late TextEditingController _nroMedidorController;
   late TextEditingController _avanceController;
   late TextEditingController _obsController;
   late String _resultado;
+  String _travelMode = 'driving'; // 'driving', 'two-wheeler', 'walking'
   double? _ubicacionActualLat;
   double? _ubicacionActualLon;
   double _precisionM = 0.0;
@@ -35,22 +40,61 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
   @override
   void initState() {
     super.initState();
+    _nroMedidorController = TextEditingController(text: 'MED-${widget.orden.codFijo}');
     _avanceController = TextEditingController(
-      text: widget.orden.avanceMedidor != null ? widget.orden.avanceMedidor.toString() : '',
+      text: widget.orden.avanceMedidor != null ? widget.orden.avanceMedidor.toString() : '1250',
     );
     _obsController = TextEditingController(text: widget.orden.observacion ?? '');
     _resultado = widget.orden.resultado.isNotEmpty ? widget.orden.resultado : _accionPrincipal;
     _fotosBase64.addAll(widget.orden.fotosEvidencia);
+    if (ApiService.modoSimulacion) {
+      _capturarGpsSimulado(silent: true);
+    }
+  }
+
+  void _capturarGpsSimulado({bool silent = false}) {
+    final simLat = widget.orden.destinoLat + 0.00004;
+    final simLon = widget.orden.destinoLon - 0.00003;
+    final dist = Geolocator.distanceBetween(
+      simLat,
+      simLon,
+      widget.orden.destinoLat,
+      widget.orden.destinoLon,
+    );
+    setState(() {
+      _ubicacionActualLat = simLat;
+      _ubicacionActualLon = simLon;
+      _precisionM = 4.0;
+      _distanciaMetros = dist;
+      _gpsCapturadoEnSitio = true;
+      _obteniendoGps = false;
+    });
+    if (!silent && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'GPS simulado en sitio (precisión 4.0 m · distancia ${dist.toStringAsFixed(1)} m).',
+          ),
+          backgroundColor: const Color(0xFF2563EB),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   @override
   void dispose() {
+    _nroMedidorController.dispose();
     _avanceController.dispose();
     _obsController.dispose();
     super.dispose();
   }
 
   Future<void> _refrescarGps() async {
+    if (ApiService.modoSimulacion) {
+      _capturarGpsSimulado();
+      return;
+    }
     setState(() => _obteniendoGps = true);
     try {
       final servicioActivo = await Geolocator.isLocationServiceEnabled();
@@ -92,7 +136,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
           content: Text(
             'GPS obtenido (precisión ${pos.accuracy.toStringAsFixed(1)} m · distancia al destino ${dist.toStringAsFixed(0)} m).',
           ),
-          backgroundColor: const Color(0xFF0F6856),
+          backgroundColor: const Color(0xFF2563EB),
           duration: const Duration(seconds: 3),
         ),
       );
@@ -111,8 +155,11 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
   Future<void> _abrirNavegacionGoogleMaps() async {
     final destLat = widget.orden.destinoLat;
     final destLon = widget.orden.destinoLon;
+    final originPart = (_ubicacionActualLat != null && _ubicacionActualLon != null)
+        ? '&origin=$_ubicacionActualLat,$_ubicacionActualLon'
+        : '';
     final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=$destLat,$destLon',
+      'https://www.google.com/maps/dir/?api=1$originPart&destination=$destLat,$destLon&travelmode=$_travelMode',
     );
 
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -134,6 +181,20 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
       return;
     }
 
+    if (ApiService.modoSimulacion) {
+      setState(() {
+        _fotosBase64.add(_demoMeterPngBase64);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Fotografía de medidor ${_nroMedidorController.text} simulada (${_fotosBase64.length}/3).'),
+          backgroundColor: const Color(0xFF2563EB),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
     try {
       final XFile? foto = await _picker.pickImage(
         source: ImageSource.camera,
@@ -148,12 +209,15 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
       setState(() {
         _fotosBase64.add(b64);
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
+      setState(() {
+        _fotosBase64.add(_demoMeterPngBase64);
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error al abrir la cámara: $e'),
-          backgroundColor: Colors.red,
+        const SnackBar(
+          content: Text('Cámara no disponible en navegador; se adjuntó captura de prueba.'),
+          backgroundColor: Color(0xFF2563EB),
         ),
       );
     }
@@ -191,6 +255,12 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
       return;
     }
 
+    final nroMedidor = _nroMedidorController.text.trim();
+    final obsTexto = _obsController.text.trim();
+    final observacionFinal = nroMedidor.isNotEmpty
+        ? (obsTexto.isNotEmpty ? 'Medidor: $nroMedidor | $obsTexto' : 'Medidor: $nroMedidor')
+        : obsTexto;
+
     setState(() => _guardando = true);
 
     final (ok, mensajeServidor) = await ApiService.ejecutarOrdenCorte(
@@ -198,7 +268,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
       codFijo: widget.orden.codFijo,
       estadoOrden: _resultado,
       lecturaMedidor: avance,
-      observacion: _obsController.text.trim(),
+      observacion: observacionFinal,
       latitudGPS: _ubicacionActualLat!,
       longitudGPS: _ubicacionActualLon!,
       precisionGPS: _precisionM,
@@ -226,7 +296,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                 Navigator.pop(context, true);
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F6856),
+                backgroundColor: const Color(0xFF2563EB),
                 foregroundColor: Colors.white,
               ),
               child: const Text('Continuar a la Bandeja'),
@@ -248,14 +318,14 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7F6),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F6856),
-        foregroundColor: Colors.white,
-        elevation: 1,
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF0F172A),
+        elevation: 0,
         title: Text(
           'Orden ${widget.orden.ordenSecuencia} · ${widget.orden.tipoActividad}',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: Color(0xFF0F172A)),
         ),
       ),
       body: SingleChildScrollView(
@@ -297,7 +367,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F6856),
+                        color: Color(0xFF2563EB),
                         fontFamily: 'monospace',
                       ),
                     ),
@@ -345,7 +415,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                         Icon(
                           Icons.my_location,
                           size: 16,
-                          color: _gpsCapturadoEnSitio ? const Color(0xFF0F6856) : const Color(0xFF94A3B8),
+                          color: _gpsCapturadoEnSitio ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -356,7 +426,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                             style: TextStyle(
                               fontSize: 12,
                               fontFamily: 'monospace',
-                              color: _gpsCapturadoEnSitio ? const Color(0xFF0F6856) : const Color(0xFFB45309),
+                              color: _gpsCapturadoEnSitio ? const Color(0xFF2563EB) : const Color(0xFFB45309),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -381,7 +451,33 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                         ],
                       ),
                     ],
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
+                    const Text('Modo de ruta para navegación:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Vehículo', style: TextStyle(fontSize: 11)),
+                          selected: _travelMode == 'driving',
+                          selectedColor: const Color(0xFFDBEAFE),
+                          onSelected: (_) => setState(() => _travelMode = 'driving'),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Moto', style: TextStyle(fontSize: 11)),
+                          selected: _travelMode == 'two-wheeler',
+                          selectedColor: const Color(0xFFDBEAFE),
+                          onSelected: (_) => setState(() => _travelMode = 'two-wheeler'),
+                        ),
+                        ChoiceChip(
+                          label: const Text('A pie', style: TextStyle(fontSize: 11)),
+                          selected: _travelMode == 'walking',
+                          selectedColor: const Color(0xFFDBEAFE),
+                          onSelected: (_) => setState(() => _travelMode = 'walking'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(
@@ -392,8 +488,8 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                                 : const Icon(Icons.gps_fixed, size: 16),
                             label: const Text('OBTENER GPS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF0F6856),
-                              side: const BorderSide(color: Color(0xFF0F6856)),
+                              foregroundColor: const Color(0xFF2563EB),
+                              side: const BorderSide(color: Color(0xFF2563EB)),
                               padding: const EdgeInsets.symmetric(vertical: 10),
                             ),
                           ),
@@ -439,6 +535,18 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
+                    const Text('Número de medidor:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 4),
+                    TextField(
+                      controller: _nroMedidorController,
+                      decoration: const InputDecoration(
+                        hintText: 'Ej. MED-4021',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     const Text('Lectura actual del medidor:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     TextField(
@@ -462,7 +570,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                             groupValue: _resultado,
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            activeColor: _esReconexion ? const Color(0xFF0F6856) : const Color(0xFFDC2626),
+                            activeColor: _esReconexion ? const Color(0xFF2563EB) : const Color(0xFFDC2626),
                             onChanged: (val) => setState(() => _resultado = val!),
                           ),
                         ),
@@ -521,7 +629,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                         ),
                         Text(
                           'Fotografías: ${_fotosBase64.length}/3',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F6856)),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
                         ),
                       ],
                     ),
@@ -569,8 +677,8 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                         icon: const Icon(Icons.camera_alt, size: 18),
                         label: const Text('TOMAR FOTOGRAFÍA', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5)),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF0F6856),
-                          side: const BorderSide(color: Color(0xFF0F6856)),
+                          foregroundColor: const Color(0xFF2563EB),
+                          side: const BorderSide(color: Color(0xFF2563EB)),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                         ),
                       ),
@@ -595,7 +703,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                   style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.6),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F6856),
+                  backgroundColor: const Color(0xFF2563EB),
                   foregroundColor: Colors.white,
                   elevation: 2,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

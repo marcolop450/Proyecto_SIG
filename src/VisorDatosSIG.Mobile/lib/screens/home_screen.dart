@@ -59,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Cerrar Sesión', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: const Text('¿Está seguro de que desea salir del sistema GeoIT Operaciones Móvil?'),
+        content: const Text('¿Está seguro de que desea salir de HidroRed Móvil?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -108,14 +108,14 @@ class _HomeScreenState extends State<HomeScreen> {
         : (lockedActividad == 'Reconexion' ? 'Reconexiones' : 'Órdenes');
 
     final Color roleColor = isAdmin
-        ? const Color(0xFFB45309)
+        ? const Color(0xFF2563EB)
         : (isOperador
-            ? const Color(0xFF0F6856)
+            ? const Color(0xFF0284C7)
             : (lockedActividad == 'Corte'
-                ? const Color(0xFFC62828)
+                ? const Color(0xFFDC2626)
                 : (lockedActividad == 'Reconexion'
                     ? const Color(0xFF7C3AED)
-                    : const Color(0xFF475569))));
+                    : const Color(0xFF64748B))));
 
     final tabs = <_TabItem>[
       if (canEjecutar)
@@ -124,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
           screen: CortesPendientesScreen(lockedTipoActividad: lockedActividad),
           destination: NavigationDestination(
             icon: const Icon(Icons.assignment_outlined),
-            selectedIcon: const Icon(Icons.assignment, color: Color(0xFF0F6856)),
+            selectedIcon: const Icon(Icons.assignment, color: Color(0xFF2563EB)),
             label: ordenLabel,
           ),
           drawerIcon: Icons.assignment_outlined,
@@ -138,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
           screen: DashboardScreen(onNavigate: _handleNavigate),
           destination: const NavigationDestination(
             icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart, color: Color(0xFF0F6856)),
+            selectedIcon: Icon(Icons.bar_chart, color: Color(0xFF2563EB)),
             label: 'Dashboard',
           ),
           drawerIcon: Icons.bar_chart_outlined,
@@ -149,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
         screen: MapScreen(),
         destination: NavigationDestination(
           icon: Icon(Icons.map_outlined),
-          selectedIcon: Icon(Icons.map, color: Color(0xFF0F6856)),
+          selectedIcon: Icon(Icons.map, color: Color(0xFF2563EB)),
           label: 'Visor',
         ),
         drawerIcon: Icons.map_outlined,
@@ -164,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         destination: const NavigationDestination(
           icon: Icon(Icons.search_outlined),
-          selectedIcon: Icon(Icons.search, color: Color(0xFF0F6856)),
+          selectedIcon: Icon(Icons.search, color: Color(0xFF2563EB)),
           label: 'Consultas',
         ),
         drawerIcon: Icons.search,
@@ -175,7 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
         screen: ProfileScreen(),
         destination: NavigationDestination(
           icon: Icon(Icons.person_outline),
-          selectedIcon: Icon(Icons.person, color: Color(0xFF0F6856)),
+          selectedIcon: Icon(Icons.person, color: Color(0xFF2563EB)),
           label: 'Perfil',
         ),
         drawerIcon: Icons.person_outline,
@@ -204,16 +204,19 @@ class _HomeScreenState extends State<HomeScreen> {
           });
         },
         backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFF0F6856).withValues(alpha: 0.12),
+        indicatorColor: const Color(0xFFDBEAFE),
         destinations: tabs.map((t) => t.destination).toList(),
       ),
       drawer: Drawer(
-        backgroundColor: const Color(0xFFF4F7F6),
+        backgroundColor: const Color(0xFFF8FAFC),
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
             DrawerHeader(
-              decoration: const BoxDecoration(color: Color(0xFF0F6856)),
+              decoration: const BoxDecoration(
+                color: Color(0xFFEFF6FF),
+                border: Border(bottom: BorderSide(color: Color(0xFFBFDBFE))),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -222,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       CircleAvatar(
                         radius: 20,
-                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        backgroundColor: const Color(0xFF2563EB),
                         child: Text(
                           nombre.isNotEmpty ? nombre.substring(0, 1).toUpperCase() : 'U',
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
@@ -235,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Text(
                               nombre,
-                              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                              style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14, fontWeight: FontWeight.bold),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -243,7 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                               decoration: BoxDecoration(
                                 color: roleColor,
-                                borderRadius: BorderRadius.circular(3),
+                                borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 rolNombre.toUpperCase(),
@@ -257,12 +260,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'GeoIT Operaciones',
-                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    'HidroRed Móvil',
+                    style: TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const Text(
-                    'Operaciones Móviles · EPSG:4326',
-                    style: TextStyle(color: Color(0xFFD1FAE5), fontSize: 10),
+                    'Operaciones de Campo · EPSG:4326',
+                    style: TextStyle(color: Color(0xFF475569), fontSize: 10),
                   ),
                 ],
               ),
@@ -271,7 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ListTile(
                 leading: Icon(
                   tab.drawerIcon,
-                  color: tab.id == activeId ? const Color(0xFF0F6856) : const Color(0xFF1E293B),
+                  color: tab.id == activeId ? const Color(0xFF2563EB) : const Color(0xFF334155),
                 ),
                 title: Text(
                   tab.drawerTitle,

@@ -11,6 +11,7 @@ class ApiService {
   static final http.Client _client = createHttpClient();
   static String? sessionCookie;
   static UsuarioSession? currentUserSession;
+  static bool modoSimulacion = true;
 
   static bool get isAuthenticated => currentUserSession != null;
   static bool get isAdmin => currentUserSession?.isAdmin ?? false;
@@ -161,7 +162,7 @@ class ApiService {
         body: jsonEncode({
           'CodFijo': codFijo,
           'NuevoEstado': nuevoEstado,
-          'Motivo': motivo ?? 'Actualización remota desde VisorDatosSIG Móvil',
+          'Motivo': motivo ?? 'Actualización remota desde HidroRed Móvil',
         }),
       ).timeout(const Duration(seconds: 6));
 
@@ -175,7 +176,7 @@ class ApiService {
     String? usuario,
     String tipoActividad = 'Corte',
   }) async {
-    final user = usuario ?? currentUserSession?.login ?? 'Pedro';
+    final user = usuario ?? currentUserSession?.login ?? 'carlos.mendez';
     final headers = <String, String>{};
     if (!kIsWeb && sessionCookie != null) {
       headers['Cookie'] = sessionCookie!;
@@ -207,7 +208,7 @@ class ApiService {
     String? usuario,
     String tipoActividad = 'Corte',
   }) async {
-    final user = usuario ?? currentUserSession?.login ?? 'Pedro';
+    final user = usuario ?? currentUserSession?.login ?? 'carlos.mendez';
     final headers = <String, String>{};
     if (!kIsWeb && sessionCookie != null) {
       headers['Cookie'] = sessionCookie!;

@@ -779,8 +779,8 @@ public class DijkstraRoutingService : IDijkstraRoutingService
         using var conn = new SqlConnection(_connectionString);
         await conn.OpenAsync();
 
-        string targetFecha = !string.IsNullOrWhiteSpace(fecha) ? fecha : "2026-09-26";
-        string targetTrabajador = !string.IsNullOrWhiteSpace(trabajador) ? trabajador : "Pedro";
+        string targetFecha = !string.IsNullOrWhiteSpace(fecha) ? fecha : "2026-10-18";
+        string targetTrabajador = !string.IsNullOrWhiteSpace(trabajador) ? trabajador : "carlos.mendez";
         string targetActividad = !string.IsNullOrWhiteSpace(actividad) && !actividad.Equals("Todas", StringComparison.OrdinalIgnoreCase) ? actividad : "Corte";
 
         const string sql = @"
@@ -1033,7 +1033,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             ORDER BY u.Login;";
 
         var list = (await conn.QueryAsync<string>(sql)).ToList();
-        return list.Count > 0 ? list : new List<string> { "Pedro", "Juan" };
+        return list.Count > 0 ? list : new List<string> { "carlos.mendez", "sofia.vargas" };
     }
 
     public async Task<List<string>> ObtenerTecnicosPorRolAsync(params string[] roles)

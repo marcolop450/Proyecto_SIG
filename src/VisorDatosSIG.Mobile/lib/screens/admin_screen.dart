@@ -61,17 +61,17 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F3EC),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text('Administración del Sistema'),
-        backgroundColor: const Color(0xFF2E4636),
+        backgroundColor: const Color(0xFF2563EB),
         foregroundColor: Colors.white,
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
           labelColor: Colors.white,
-          unselectedLabelColor: const Color(0xFFD6DEC9),
-          indicatorColor: const Color(0xFFC89D3C),
+          unselectedLabelColor: const Color(0xFFBFDBFE),
+          indicatorColor: const Color(0xFF2563EB),
           indicatorWeight: 3,
           tabs: const [
             Tab(icon: Icon(Icons.people_outline, size: 18), text: 'Usuarios'),
@@ -91,7 +91,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
       ),
       body: _loading
           ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF2E4636)),
+              child: CircularProgressIndicator(color: Color(0xFF2563EB)),
             )
           : TabBarView(
               controller: _tabController,
@@ -275,7 +275,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
           tipoGeom: 'MultiPolygon (geometry)',
           srid: 'EPSG:4326 (WGS 84)',
           icono: Icons.grid_view,
-          color: const Color(0xFF2E4636),
+          color: const Color(0xFF2563EB),
         ),
         const SizedBox(height: 10),
 

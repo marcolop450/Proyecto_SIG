@@ -23,6 +23,8 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
   bool _monitoreoActivo = false;
   Timer? _gpsTimer;
   int _gpsEnviadosCount = 0;
+  List<List<double>> _rutaVialSim = [];
+  int _simVertexIdx = 0;
 
   @override
   void initState() {
@@ -94,6 +96,30 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
 
   Future<void> _toggleRecorrido() async {
     if (!_monitoreoActivo) {
+      if (ApiService.modoSimulacion) {
+        try {
+          final ruta = await ApiService.obtenerRutaVialPendiente(tipoActividad: _tipoActividad);
+          _rutaVialSim = ruta.rutaVial;
+        } catch (_) {
+          _rutaVialSim = _ordenes.map((o) => [o.destinoLat, o.destinoLon]).toList();
+        }
+        _simVertexIdx = 0;
+        setState(() => _monitoreoActivo = true);
+        _gpsTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+          _enviarPingGPS();
+        });
+        await _enviarPingGPS();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Simulación iniciada. Enviando posición GPS por calles cada 4 s.'),
+            backgroundColor: Color(0xFF2563EB),
+            duration: Duration(seconds: 3),
+          ),
+        );
+        return;
+      }
+
       final tienePermiso = await _asegurarPermisoGps();
       if (!tienePermiso || !mounted) return;
 
@@ -106,7 +132,7 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Recorrido iniciado. Telemetría GPS real cada 120 s.'),
-          backgroundColor: Color(0xFF0F6856),
+          backgroundColor: Color(0xFF2563EB),
           duration: Duration(seconds: 3),
         ),
       );
@@ -126,11 +152,40 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
 
   Future<void> _enviarPingGPS() async {
     try {
+      final user = ApiService.currentUserSession?.login ?? 'carlos.mendez';
+
+      if (ApiService.modoSimulacion) {
+        double lat = -16.375350;
+        double lon = -60.960500;
+        if (_rutaVialSim.isNotEmpty) {
+          final pt = _rutaVialSim[_simVertexIdx % _rutaVialSim.length];
+          lat = pt[0];
+          lon = pt[1];
+          _simVertexIdx = (_simVertexIdx + 1) % _rutaVialSim.length;
+        } else if (_ordenes.isNotEmpty) {
+          final ord = _ordenes[_simVertexIdx % _ordenes.length];
+          lat = ord.destinoLat;
+          lon = ord.destinoLon;
+          _simVertexIdx = (_simVertexIdx + 1) % _ordenes.length;
+        }
+        _gpsEnviadosCount++;
+        await ApiService.enviarTelemetriaGps(
+          usuario: user,
+          lat: lat,
+          lon: lon,
+          velocidad: 20.0,
+          rumbo: 0.0,
+          precision: 4.0,
+          estado: '$_gpsEnviadosCount/${_ordenes.length} · Simulado en calle ($_tipoActividad)',
+        );
+        if (mounted) setState(() {});
+        return;
+      }
+
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
       );
       _gpsEnviadosCount++;
-      final user = ApiService.currentUserSession?.login ?? 'Pedro';
       await ApiService.enviarTelemetriaGps(
         usuario: user,
         lat: pos.latitude,
@@ -157,31 +212,32 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tecnicoNombre = ApiService.currentUserSession?.nombre ?? 'Pedro';
+    final tecnicoNombre = ApiService.currentUserSession?.nombre ?? 'Carlos Méndez';
     final esReconexion = _tipoActividad == 'Reconexion';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7F6),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F6856),
-        foregroundColor: Colors.white,
-        elevation: 1,
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF0F172A),
+        elevation: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               esReconexion ? 'Reconexiones pendientes' : 'Cortes pendientes',
               style: const TextStyle(
-                fontSize: 18,
+                fontSize: 17,
                 fontWeight: FontWeight.bold,
+                color: Color(0xFF0F172A),
                 letterSpacing: -0.3,
               ),
             ),
             Text(
               tecnicoNombre,
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.white.withValues(alpha: 0.85),
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF475569),
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -192,18 +248,18 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
             padding: const EdgeInsets.only(right: 8.0),
             child: TextButton.icon(
               onPressed: _cerrarSesion,
-              icon: const Icon(Icons.logout, size: 16, color: Colors.white),
+              icon: const Icon(Icons.logout, size: 16, color: Color(0xFFDC2626)),
               label: const Text(
                 'SALIR',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Color(0xFFDC2626),
                   fontWeight: FontWeight.bold,
                   fontSize: 11,
                   letterSpacing: 0.5,
                 ),
               ),
               style: TextButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.15),
+                backgroundColor: const Color(0xFFFEF2F2),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               ),
             ),
@@ -223,7 +279,7 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
                     child: ChoiceChip(
                       label: const Center(child: Text('Cortes')),
                       selected: _tipoActividad == 'Corte',
-                      selectedColor: const Color(0xFF0F6856),
+                      selectedColor: const Color(0xFF2563EB),
                       labelStyle: TextStyle(
                         color: _tipoActividad == 'Corte' ? Colors.white : const Color(0xFF1E293B),
                         fontWeight: FontWeight.bold,
@@ -242,7 +298,7 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
                     child: ChoiceChip(
                       label: const Center(child: Text('Reconexiones')),
                       selected: _tipoActividad == 'Reconexion',
-                      selectedColor: const Color(0xFF0F6856),
+                      selectedColor: const Color(0xFF2563EB),
                       labelStyle: TextStyle(
                         color: _tipoActividad == 'Reconexion' ? Colors.white : const Color(0xFF1E293B),
                         fontWeight: FontWeight.bold,
@@ -262,10 +318,10 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
           ],
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF0F6856)))
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF2563EB)))
                 : RefreshIndicator(
                     onRefresh: _cargarOrdenes,
-                    color: const Color(0xFF0F6856),
+                    color: const Color(0xFF2563EB),
                     child: ListView(
                       padding: const EdgeInsets.all(14),
                       children: [
@@ -336,7 +392,27 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 8),
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  title: const Text(
+                                    'Modo Simulación (Demo presentación)',
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                                  ),
+                                  subtitle: Text(
+                                    ApiService.modoSimulacion
+                                        ? 'Simula GPS en San Ignacio y cámara sin bloqueo físico ($_gpsEnviadosCount pings)'
+                                        : 'Usa sensor GPS y cámara física del dispositivo',
+                                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                  ),
+                                  value: ApiService.modoSimulacion,
+                                  activeThumbColor: const Color(0xFF2563EB),
+                                  onChanged: (val) {
+                                    setState(() => ApiService.modoSimulacion = val);
+                                  },
+                                ),
+                                const SizedBox(height: 8),
                                 SizedBox(
                                   width: double.infinity,
                                   child: ElevatedButton.icon(
@@ -357,13 +433,13 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: _monitoreoActivo
                                           ? const Color(0xFFDC2626)
-                                          : const Color(0xFF0F6856),
+                                          : const Color(0xFF2563EB),
                                       foregroundColor: Colors.white,
                                       padding: const EdgeInsets.symmetric(vertical: 12),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(8),
                                       ),
-                                      elevation: 1,
+                                      elevation: 0,
                                     ),
                                   ),
                                 ),
@@ -390,7 +466,7 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
                               child: Column(
                                 children: [
-                                  const Icon(Icons.check_circle_outline, size: 42, color: Color(0xFF0F6856)),
+                                  const Icon(Icons.check_circle_outline, size: 42, color: Color(0xFF2563EB)),
                                   const SizedBox(height: 8),
                                   Text(
                                     'No existen órdenes pendientes de $_tipoActividad para $tecnicoNombre.',
@@ -510,7 +586,7 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF0F6856),
+                            color: Color(0xFF2563EB),
                             fontFamily: 'monospace',
                           ),
                         ),

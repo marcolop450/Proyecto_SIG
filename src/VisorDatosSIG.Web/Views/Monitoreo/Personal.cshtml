@@ -1,10 +1,10 @@
 @model VisorDatosSIG.Application.DTOs.MonitoreoRecorridoDto
 @{
     ViewData["Title"] = "Monitoreo de Personal";
-    var trabajadores = ViewBag.Trabajadores as List<string> ?? new List<string> { "Pedro", "Todos" };
+    var trabajadores = ViewBag.Trabajadores as List<string> ?? new List<string> { "carlos.mendez", "Todos" };
     bool esPlanificador = (ViewBag.EsPlanificador as bool?) == true;
-    string fechaSel = ViewBag.Fecha as string ?? "2026-09-26";
-    string trabajadorSel = ViewBag.Trabajador as string ?? "Pedro";
+    string fechaSel = ViewBag.Fecha as string ?? "2026-10-18";
+    string trabajadorSel = ViewBag.Trabajador as string ?? "carlos.mendez";
     string actividadSel = ViewBag.Actividad as string ?? "Corte";
     var listaPosiciones = Model.Posiciones ?? new List<VisorDatosSIG.Application.DTOs.PosicionGpsDto>();
     var firstPos = listaPosiciones.FirstOrDefault();
@@ -14,11 +14,11 @@
 
 @section Styles {
     <style>
-        .moni-shell { min-height: calc(100vh - 65px); background: #F4F7F6; }
+        .moni-shell { min-height: calc(100vh - 65px); background: #F8FAFC; }
         .moni-sidebar { width: 100%; z-index: 1000; background: #FFFFFF; }
         .moni-map-wrap { min-height: 55vh; }
         #mapMoni { width: 100%; height: 55vh; }
-        .moni-playback-bar { background-color: #111827 !important; border-top: 2px solid #0F6856; z-index: 1050; }
+        .moni-playback-bar { background-color: #111827 !important; border-top: 2px solid #2563EB; z-index: 1050; }
         @@media (min-width: 992px) {
             .moni-shell { height: calc(100vh - 65px); overflow: hidden; }
             .moni-body { overflow: hidden; }
@@ -33,11 +33,11 @@
     <!-- Barra Superior de Filtros Operativos -->
     <div class="bg-white border-bottom px-3 py-2 shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2" style="z-index: 1010;">
         <div class="d-flex align-items-center gap-2">
-            <div class="brand-icon-box" style="width: 32px; height: 32px; background: #0F6856; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white;">
+            <div class="brand-icon-box" style="width: 32px; height: 32px; background: #2563EB; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white;">
                 <i class="bi bi-broadcast"></i>
             </div>
             <div>
-                <span class="fw-bold text-uppercase small" style="color: #0F6856; letter-spacing: 0.5px;">CONTROL OPERATIVO</span>
+                <span class="fw-bold text-uppercase small" style="color: #2563EB; letter-spacing: 0.5px;">CONTROL OPERATIVO</span>
                 <h6 class="fw-bold mb-0 text-dark">Monitoreo de personal en campo</h6>
             </div>
         </div>
@@ -83,7 +83,7 @@
             {
                 <input type="hidden" name="trabajador" value="@trabajadorSel" />
                 <input type="hidden" name="actividad" value="@actividadSel" />
-                <span class="badge px-2 py-2 fw-semibold" style="background: #E6F4F1; color: #0F6856; border: 1px solid #B8E2D8;">
+                <span class="badge px-2 py-2 fw-semibold" style="background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE;">
                     Trabajador: @trabajadorSel
                 </span>
                 <span class="badge px-2 py-2 fw-semibold" style="background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1;">
@@ -91,7 +91,7 @@
                 </span>
             }
 
-            <button type="submit" class="btn btn-sm btn-primary d-flex align-items-center gap-1" style="background-color: #0F6856; border-color: #0F6856;">
+            <button type="submit" class="btn btn-sm btn-primary d-flex align-items-center gap-1" style="background-color: #2563EB; border-color: #2563EB;">
                 <i class="bi bi-arrow-clockwise"></i> Actualizar
             </button>
         </form>
@@ -101,7 +101,7 @@
     <div class="d-flex flex-column flex-lg-row flex-grow-1 position-relative moni-body">
         <!-- Barra colapsable en móvil -->
         <div class="d-flex d-lg-none justify-content-between align-items-center px-3 py-2 bg-white border-bottom shadow-sm">
-            <span class="fw-bold small" style="color: #0F6856;">
+            <span class="fw-bold small" style="color: #2563EB;">
                 <i class="bi bi-geo-alt-fill me-1"></i> @Model.NombreTrabajador (@Model.TotalPosiciones puntos)
             </span>
             <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarMonitoreo" aria-expanded="false" aria-controls="sidebarMonitoreo">
@@ -112,20 +112,20 @@
         <!-- Panel Lateral Izquierdo: Resumen y Recorridos -->
         <aside id="sidebarMonitoreo" class="collapse d-lg-flex flex-column border-end shadow-sm moni-sidebar">
             <!-- Resumen Superior Oficial -->
-            <div class="p-3 border-bottom" style="background: #FAF9F6;">
+            <div class="p-3 border-bottom" style="background: #F8FAFC;">
                 <div class="fw-bold small text-muted text-uppercase mb-1" style="font-size: 0.72rem;">Resumen de Telemetría</div>
                 <div class="p-2 rounded border" style="background: #FFFFFF; font-size: 0.8rem; line-height: 1.5; color: #1E293B;">
                     <strong>@Model.TotalRecorridos recorridos</strong> · 
                     <span class="badge bg-light text-dark border">@Model.TotalPosiciones posiciones</span><br />
                     <span class="text-muted">Fecha consultada:</span> <strong>@Model.Fecha</strong><br />
                     <span class="text-muted">Actualización automática:</span> <span class="badge bg-success-subtle text-success">@Model.IntervaloAutoRefreshSeg s</span><br />
-                    <span class="text-muted">Distancia recorrida:</span> <strong style="color: #0F6856;">@Model.DistanciaTotalM.ToString("N0") m</strong> por dbo.Vias
+                    <span class="text-muted">Distancia recorrida:</span> <strong style="color: #2563EB;">@Model.DistanciaTotalM.ToString("N0") m</strong> por dbo.Vias
                 </div>
             </div>
 
             <!-- Tarjeta de Trabajador Seleccionado -->
             <div class="p-3 border-bottom">
-                <div class="card p-3 border shadow-sm" style="border-radius: 8px; border-left: 4px solid #0F6856 !important;">
+                <div class="card p-3 border shadow-sm" style="border-radius: 8px; border-left: 4px solid #2563EB !important;">
                     <div class="d-flex justify-content-between align-items-start mb-1">
                         <div class="fw-bold text-dark fs-6">
                             <i class="bi bi-person-badge text-primary me-1"></i> @Model.NombreTrabajador
@@ -197,7 +197,7 @@
                     <button type="button" class="btn btn-sm btn-outline-light rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 34px; height: 34px;" onclick="reiniciarPlayback()" title="Reiniciar recorrido" @(hayPosiciones ? "" : "disabled")>
                         <i class="bi bi-arrow-counterclockwise fs-6"></i>
                     </button>
-                    <button type="button" id="btnPlayPause" class="btn btn-sm btn-primary rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 38px; height: 38px; background-color: #0F6856; border-color: #0F6856;" onclick="togglePlayPause()" title="Reproducir / Pausar" @(hayPosiciones ? "" : "disabled")>
+                    <button type="button" id="btnPlayPause" class="btn btn-sm btn-primary rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 38px; height: 38px; background-color: #2563EB; border-color: #2563EB;" onclick="togglePlayPause()" title="Reproducir / Pausar" @(hayPosiciones ? "" : "disabled")>
                         <i class="bi bi-play-fill fs-5" id="iconPlayPause"></i>
                     </button>
                 </div>
@@ -229,7 +229,7 @@
 
                 <!-- Indicador de Estado en Tiempo Real -->
                 <div class="ps-lg-3 border-lg-start border-secondary text-start text-lg-end flex-grow-1 flex-lg-grow-0">
-                    <div class="badge px-2 py-1 text-wrap" id="badgeEstadoEnVivo" style="background: #0F6856; font-size: 0.78rem; font-weight: 600;">
+                    <div class="badge px-2 py-1 text-wrap" id="badgeEstadoEnVivo" style="background: #2563EB; font-size: 0.78rem; font-weight: 600;">
                         @(firstPos != null ? firstPos.EstadoOperativo : "Sin telemetría registrada")
                     </div>
                     <div class="small text-white-50 mt-1 font-monospace" id="lblVelocidadEnVivo" style="font-size: 0.7rem;">
@@ -277,7 +277,7 @@
             map: mapMoni,
             coords: coords,
             stopVertices: stopVerts,
-            color: '#0F6856',
+            color: '#2563EB',
             markerColor: '#10B981',
             speed: playbackSpeedFactor,
             baseMetersPerSec: 95,
@@ -384,7 +384,7 @@
 
         const badge = document.getElementById('badgeEstadoEnVivo');
         badge.innerText = p.EstadoOperativo;
-        badge.style.background = (p.Velocidad === 0) ? "#D97706" : "#0F6856";
+        badge.style.background = (p.Velocidad === 0) ? "#D97706" : "#2563EB";
 
         document.getElementById('lblVelocidadEnVivo').innerText = `Vel: ${p.Velocidad} km/h · Prec: ${p.Precision} m`;
 

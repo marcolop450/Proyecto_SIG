@@ -62,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7F6),
+      backgroundColor: const Color(0xFFF8FAFC),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -73,45 +73,36 @@ class _LoginScreenState extends State<LoginScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Escudo / Cabecera Institucional
+                  // Cabecera Clara HidroRed Móvil
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0F6856),
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x1A000000),
-                          blurRadius: 10,
-                          offset: Offset(0, 4),
-                        ),
-                      ],
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFBFDBFE)),
                     ),
                     child: Column(
                       children: [
                         Container(
-                          width: 58,
-                          height: 58,
+                          width: 56,
+                          height: 56,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.15),
+                            color: Colors.white,
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.3),
-                              width: 1.5,
-                            ),
+                            border: Border.all(color: const Color(0xFFBFDBFE), width: 1.5),
                           ),
                           child: const Icon(
-                            Icons.grid_view_rounded,
-                            color: Colors.white,
-                            size: 30,
+                            Icons.water_drop_rounded,
+                            color: Color(0xFF2563EB),
+                            size: 28,
                           ),
                         ),
                         const SizedBox(height: 12),
                         const Text(
-                          'GeoIT Operaciones',
+                          'HidroRed Móvil',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: Color(0xFF0F172A),
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
                             letterSpacing: -0.4,
@@ -119,10 +110,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 3),
                         const Text(
-                          'Operaciones móviles',
+                          'Operaciones de Campo y Catastro',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFFE2E7D8),
+                            color: Color(0xFF475569),
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                           ),
@@ -232,11 +223,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           ElevatedButton(
                             onPressed: _loading ? null : () => _handleLogin(),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0F6856),
+                              backgroundColor: const Color(0xFF2563EB),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(6),
                               ),
                               elevation: 0,
                             ),
@@ -280,7 +271,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.badge_outlined, size: 18, color: Color(0xFF0F6856)),
+                              Icon(Icons.badge_outlined, size: 18, color: Color(0xFF2563EB)),
                               SizedBox(width: 8),
                               Text(
                                 'Acceso Rápido por Rol',
@@ -305,27 +296,27 @@ class _LoginScreenState extends State<LoginScreen> {
                             usuario: 'consultor',
                             password: 'Admin123!',
                             descripcion: 'Dashboard, visor y consultas en solo lectura',
-                            badgeColor: const Color(0xFF475569),
+                            badgeColor: const Color(0xFF64748B),
                             icono: Icons.visibility_outlined,
                           ),
                           const SizedBox(height: 8),
 
-                          // Rol 2: Cortador (Pedro)
+                          // Rol 2: Cortador (Carlos Méndez)
                           _buildRoleButton(
-                            rolTitulo: 'Cortador (Pedro)',
-                            usuario: 'Pedro',
-                            password: 'Pedro123!',
+                            rolTitulo: 'Cortador (Carlos)',
+                            usuario: 'carlos.mendez',
+                            password: 'Carlos123!',
                             descripcion: 'Bandeja exclusiva de cortes pendientes en campo',
-                            badgeColor: const Color(0xFFC62828),
+                            badgeColor: const Color(0xFFDC2626),
                             icono: Icons.content_cut_outlined,
                           ),
                           const SizedBox(height: 8),
 
-                          // Rol 3: Reconectador (Juan)
+                          // Rol 3: Reconectador (Sofía Vargas)
                           _buildRoleButton(
-                            rolTitulo: 'Reconectador (Juan)',
-                            usuario: 'Juan',
-                            password: 'Juan123!',
+                            rolTitulo: 'Reconectador (Sofía)',
+                            usuario: 'sofia.vargas',
+                            password: 'Sofia123!',
                             descripcion: 'Bandeja exclusiva de reconexiones en campo',
                             badgeColor: const Color(0xFF7C3AED),
                             icono: Icons.autorenew_outlined,
@@ -338,7 +329,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             usuario: 'operador',
                             password: 'Admin123!',
                             descripcion: 'Cortes, reconexiones y control territorial',
-                            badgeColor: const Color(0xFF0F6856),
+                            badgeColor: const Color(0xFF0284C7),
                             icono: Icons.build_outlined,
                           ),
                           const SizedBox(height: 8),
@@ -349,7 +340,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             usuario: 'admin',
                             password: 'Admin123!',
                             descripcion: 'Gestión total, catastro y configuración',
-                            badgeColor: const Color(0xFFB45309),
+                            badgeColor: const Color(0xFF2563EB),
                             icono: Icons.admin_panel_settings_outlined,
                           ),
                         ],
@@ -398,7 +389,7 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: const Color(0xFFFAF9F5),
+          color: const Color(0xFFFFFFFF),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: const Color(0xFFE5E2D8)),
         ),

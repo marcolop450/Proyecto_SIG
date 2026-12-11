@@ -53,7 +53,7 @@
         const coords = opts.coords || [];
         const stopVertices = opts.stopVertices || [];
         const color = opts.color || '#2563EB';
-        const markerColor = opts.markerColor || '#0F6856';
+        const markerColor = opts.markerColor || '#2563EB';
         let speedMultiplier = opts.speed || 1;
         const baseMetersPerSec = opts.baseMetersPerSec || 120;
         const pauseMsAtStop = opts.pauseMsAtStop ?? 350;
@@ -240,11 +240,11 @@ window.GeoModal = {
             const okBtn = document.getElementById('geoModalOkBtn');
 
             const palette = {
-                success: { bg: '#0F6856', icon: 'bi-check-circle-fill' },
+                success: { bg: '#16A34A', icon: 'bi-check-circle-fill' },
                 warning: { bg: '#D97706', icon: 'bi-exclamation-triangle-fill' },
-                danger: { bg: '#C62828', icon: 'bi-x-octagon-fill' },
-                confirm: { bg: '#0F6856', icon: 'bi-question-circle-fill' },
-                info: { bg: '#0F6856', icon: 'bi-info-circle-fill' }
+                danger: { bg: '#DC2626', icon: 'bi-x-octagon-fill' },
+                confirm: { bg: '#2563EB', icon: 'bi-question-circle-fill' },
+                info: { bg: '#2563EB', icon: 'bi-info-circle-fill' }
             };
             const theme = palette[type] || palette.info;
 

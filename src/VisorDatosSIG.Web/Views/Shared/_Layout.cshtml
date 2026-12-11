@@ -4,15 +4,15 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <title>@ViewData["Title"] - GeoIT Operaciones (Visor Geográfico)</title>
+    <title>@ViewData["Title"] - HidroRed SIG (Gestión Territorial)</title>
     
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
     <link rel="shortcut icon" href="~/favicon.svg" />
     <link rel="manifest" href="~/manifest.json" />
-    <meta name="theme-color" content="#0F6856" />
+    <meta name="theme-color" content="#2563EB" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="GeoIT Operaciones" />
+    <meta name="apple-mobile-web-app-title" content="HidroRed SIG" />
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,10 +27,10 @@
 
     <style>
         :root {
-            --primary: #0F6856;
-            --primary-hover: #136F63;
-            --bg-main: #F4F7F6;
-            --text-dark: #1E293B;
+            --primary: #2563EB;
+            --primary-hover: #1D4ED8;
+            --bg-main: #F8FAFC;
+            --text-dark: #0F172A;
         }
 
         .navbar-sig {
@@ -38,14 +38,14 @@
             top: 0;
             z-index: 1060;
             width: 100%;
-            background: linear-gradient(90deg, #0F6856 0%, #136F63 100%) !important;
-            border-bottom: 2px solid rgba(255, 255, 255, 0.15);
+            background: #FFFFFF !important;
+            border-bottom: 1px solid #CBD5E1;
             padding: 0.5rem 1.2rem;
-            color: #FFFFFF;
+            color: #0F172A;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            box-shadow: 0 2px 8px rgba(15, 104, 86, 0.2);
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
             height: 65px;
         }
 
@@ -54,23 +54,23 @@
             align-items: center;
             gap: 0.65rem;
             text-decoration: none;
-            color: #FFFFFF;
+            color: #0F172A;
         }
 
         .navbar-brand-sig:hover {
-            color: #FFFFFF;
-            opacity: 0.95;
+            color: #1D4ED8;
         }
 
         .brand-icon-box {
             width: 38px;
             height: 38px;
-            border-radius: 8px;
-            background: rgba(255, 255, 255, 0.18);
+            border-radius: 10px;
+            background: #EFF6FF;
+            color: #2563EB;
             display: flex;
             align-items: center;
             justify-content: center;
-            border: 1px solid rgba(255, 255, 255, 0.25);
+            border: 1px solid #BFDBFE;
         }
 
         .brand-title {
@@ -79,20 +79,21 @@
             font-size: 1.08rem;
             line-height: 1.15;
             letter-spacing: -0.2px;
+            color: #0F172A;
         }
 
         .brand-subtitle {
             font-size: 0.72rem;
-            color: rgba(255, 255, 255, 0.8);
+            color: #64748B;
             font-weight: 500;
         }
 
         .nav-link-sig {
-            color: rgba(255, 255, 255, 0.9) !important;
+            color: #334155 !important;
             font-size: 0.84rem;
             font-weight: 600;
             padding: 0.45rem 0.75rem !important;
-            border-radius: 6px;
+            border-radius: 8px;
             text-decoration: none;
             display: inline-flex;
             align-items: center;
@@ -101,17 +102,17 @@
         }
 
         .nav-link-sig:hover, .nav-link-sig.active {
-            color: #FFFFFF !important;
-            background: rgba(255, 255, 255, 0.18);
+            color: #1D4ED8 !important;
+            background: #EFF6FF;
         }
 
         .dropdown-menu-sig {
             background-color: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 8px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            border: 1px solid #CBD5E1;
+            border-radius: 10px;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
             font-size: 0.84rem;
-            min-width: 230px;
+            min-width: 235px;
             padding: 0.4rem;
         }
 
@@ -126,34 +127,34 @@
         }
 
         .dropdown-menu-sig .dropdown-item:hover {
-            background-color: #F1F5F9;
-            color: #0F6856;
+            background-color: #EFF6FF;
+            color: #1D4ED8;
         }
 
         .dropdown-menu-sig .dropdown-item.active {
-            background-color: #0F6856;
+            background-color: #2563EB;
             color: #FFFFFF;
         }
 
         .btn-salir-sig {
-            background: rgba(255, 255, 255, 0.12);
-            color: #FFFFFF;
-            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: #F1F5F9;
+            color: #334155;
+            border: 1px solid #CBD5E1;
             font-size: 0.82rem;
             font-weight: 600;
             padding: 0.4rem 0.85rem;
-            border-radius: 6px;
+            border-radius: 8px;
             transition: all 0.15s ease;
         }
 
         .btn-salir-sig:hover {
-            background: rgba(239, 68, 68, 0.85);
-            border-color: #EF4444;
-            color: #FFFFFF;
+            background: #FEE2E2;
+            border-color: #FCA5A5;
+            color: #B91C1C;
         }
     </style>
 </head>
-<body style="background-color: #F4F7F6;">
+<body style="background-color: #F8FAFC;">
     @if (User.Identity?.IsAuthenticated == true)
     {
         var currentController = ViewContext.RouteData.Values["Controller"]?.ToString() ?? "";
@@ -172,18 +173,18 @@
         <header class="navbar-sig">
             <div class="d-flex align-items-center gap-2 gap-md-3">
                 <!-- Botón Menú Hamburguesa para Móviles (< 992px) -->
-                <button class="btn btn-sm d-lg-none text-white border-0 p-1 me-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasNavSig" aria-controls="offcanvasNavSig" aria-label="Abrir menú de navegación">
-                    <i class="bi bi-list fs-2"></i>
+                <button class="btn btn-sm d-lg-none text-dark border p-1 me-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasNavSig" aria-controls="offcanvasNavSig" aria-label="Abrir menú de navegación">
+                    <i class="bi bi-list fs-4"></i>
                 </button>
 
-                <!-- Logo GeoIT Operaciones (Visor Geográfico) -->
+                <!-- Logo HidroRed SIG -->
                 <a class="navbar-brand-sig" asp-controller="Home" asp-action="Index">
                     <div class="brand-icon-box">
-                        <i class="bi bi-grid-3x3-gap-fill text-white fs-5"></i>
+                        <i class="bi bi-droplet-half fs-5"></i>
                     </div>
                     <div>
-                        <div class="brand-title">GeoIT Operaciones</div>
-                        <div class="brand-subtitle">Visor Geográfico Municipal</div>
+                        <div class="brand-title">HidroRed SIG</div>
+                        <div class="brand-subtitle">Catastro y Red de Agua</div>
                     </div>
                 </a>
 
@@ -280,14 +281,14 @@
             <!-- Indicador de Usuario Activo y Salir -->
             <div class="d-flex align-items-center gap-2 gap-md-3">
                 <div class="d-none d-sm-flex align-items-center gap-2">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center text-white" style="width: 32px; height: 32px; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3);">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1D4ED8;">
                         <i class="bi bi-person-fill"></i>
                     </div>
                     <div>
-                        <div class="text-white small fw-bold font-monospace" style="line-height: 1.1;">
+                        <div class="text-dark small fw-bold font-monospace" style="line-height: 1.1;">
                             @(User.Identity?.Name ?? "usuario")
                         </div>
-                        <div class="text-white-50 small" style="font-size: 0.7rem;">
+                        <div class="text-muted small" style="font-size: 0.7rem;">
                             @(string.Join(", ", User.FindAll(ClaimTypes.Role).Select(c => c.Value)) != "" ? string.Join(", ", User.FindAll(ClaimTypes.Role).Select(c => c.Value)) : "Consultor")
                         </div>
                     </div>
@@ -305,17 +306,17 @@
 
         <!-- Offcanvas Menú Móvil -->
         <div class="offcanvas offcanvas-start bg-white shadow" tabindex="-1" id="offcanvasNavSig" aria-labelledby="offcanvasNavSigLabel" style="width: 300px;">
-            <div class="offcanvas-header text-white" style="background: #0F6856;">
+            <div class="offcanvas-header border-bottom" style="background: #F8FAFC;">
                 <div class="d-flex align-items-center gap-2">
                     <div class="brand-icon-box">
-                        <i class="bi bi-grid-3x3-gap-fill text-white fs-5"></i>
+                        <i class="bi bi-droplet-half fs-5"></i>
                     </div>
                     <div>
-                        <h6 class="offcanvas-title fw-bold m-0 text-white" id="offcanvasNavSigLabel">GeoIT Operaciones</h6>
-                        <small class="text-white-50" style="font-size: 0.72rem;">@(User.Identity?.Name) · @(string.Join(", ", User.FindAll(ClaimTypes.Role).Select(c => c.Value)))</small>
+                        <h6 class="offcanvas-title fw-bold m-0 text-dark" id="offcanvasNavSigLabel">HidroRed SIG</h6>
+                        <small class="text-muted" style="font-size: 0.72rem;">@(User.Identity?.Name) · @(string.Join(", ", User.FindAll(ClaimTypes.Role).Select(c => c.Value)))</small>
                     </div>
                 </div>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
             </div>
             <div class="offcanvas-body p-3">
                 <div class="list-group list-group-flush small">
@@ -364,7 +365,7 @@
     <div class="modal fade" id="geoGlobalModal" tabindex="-1" aria-labelledby="geoModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 10px; overflow: hidden;">
-                <div id="geoModalHeader" class="modal-header text-white border-0 py-3" style="background-color: #0F6856;">
+                <div id="geoModalHeader" class="modal-header text-white border-0 py-3" style="background-color: #2563EB;">
                     <h6 class="modal-title fw-bold d-flex align-items-center gap-2 m-0" id="geoModalTitle">
                         <i id="geoModalIcon" class="bi bi-info-circle-fill"></i>
                         <span>Aviso del Sistema</span>
@@ -374,7 +375,7 @@
                 <div class="modal-body p-4 text-dark" id="geoModalBody" style="font-size: 0.94rem; line-height: 1.5; white-space: pre-line;"></div>
                 <div class="modal-footer bg-light border-top py-2 px-3">
                     <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="geoModalCancelBtn" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-sm text-white fw-semibold px-3" id="geoModalOkBtn" style="background-color: #0F6856;">Aceptar</button>
+                    <button type="button" class="btn btn-sm text-white fw-semibold px-3" id="geoModalOkBtn" style="background-color: #2563EB;">Aceptar</button>
                 </div>
             </div>
         </div>

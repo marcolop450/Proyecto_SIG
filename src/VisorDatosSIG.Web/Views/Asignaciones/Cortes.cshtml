@@ -1,11 +1,11 @@
 @{
     ViewData["Title"] = "Asignación de Cortes";
-    var tecnicos = ViewBag.Tecnicos as List<string> ?? new List<string> { "Pedro" };
+    var tecnicos = ViewBag.Tecnicos as List<string> ?? new List<string> { "carlos.mendez" };
 }
 
 @section Styles {
     <style>
-        .asig-shell { min-height: calc(100vh - 65px); background: #F4F7F6; }
+        .asig-shell { min-height: calc(100vh - 65px); background: #F8FAFC; }
         .asig-sidebar { width: 100%; z-index: 1000; background: #FFFFFF; }
         .asig-map-wrap { min-height: 60vh; height: 60vh; }
         @@media (min-width: 992px) {
@@ -19,7 +19,7 @@
 <div class="d-flex flex-column flex-lg-row w-100 position-relative asig-shell">
     <!-- Barra colapsable en móvil -->
     <div class="d-flex d-lg-none justify-content-between align-items-center px-3 py-2 bg-white border-bottom shadow-sm">
-        <span class="fw-bold small" style="color: #0F6856;">
+        <span class="fw-bold small" style="color: #2563EB;">
             <i class="bi bi-compass-fill me-1"></i> Asignación de cortes
         </span>
         <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarAsignacion" aria-expanded="true" aria-controls="sidebarAsignacion">
@@ -29,8 +29,8 @@
 
     <!-- Panel Lateral Izquierdo -->
     <aside id="sidebarAsignacion" class="collapse show d-lg-flex flex-column border-end shadow-sm asig-sidebar">
-        <div class="p-3 border-bottom d-none d-lg-block" style="background: #FAF9F6;">
-            <div class="fw-bold small text-uppercase" style="color: #0F6856; letter-spacing: 0.5px;">
+        <div class="p-3 border-bottom d-none d-lg-block" style="background: #F8FAFC;">
+            <div class="fw-bold small text-uppercase" style="color: #2563EB; letter-spacing: 0.5px;">
                 <i class="bi bi-compass-fill me-1"></i> PLANIFICACIÓN OPERATIVA
             </div>
             <h5 class="fw-bold text-dark mb-1" style="font-size: 1.1rem;">Asignación de cortes</h5>
@@ -44,7 +44,7 @@
             <div class="mb-3">
                 <label for="selCortador" class="form-label small fw-bold text-muted mb-1">Usuario cortador</label>
                 <div class="d-flex align-items-center gap-2">
-                    <select id="selCortador" class="form-select form-select-sm" style="background: #FAF9F6; border-color: #CBD5E1;" onchange="cambiarTecnico()">
+                    <select id="selCortador" class="form-select form-select-sm" style="background: #F8FAFC; border-color: #CBD5E1;" onchange="cambiarTecnico()">
                         @foreach (var t in tecnicos)
                         {
                             <option value="@t">@t</option>
@@ -78,7 +78,7 @@
 
             <!-- Botones de Acción -->
             <div class="d-grid gap-2">
-                <button type="button" id="btnCalcularRuta" class="btn btn-sm btn-primary py-2 d-flex align-items-center justify-content-center gap-2 shadow-sm" style="background-color: #0F6856; border-color: #0F6856;" onclick="calcularRutaOptima()">
+                <button type="button" id="btnCalcularRuta" class="btn btn-sm btn-primary py-2 d-flex align-items-center justify-content-center gap-2 shadow-sm" style="background-color: #2563EB; border-color: #2563EB;" onclick="calcularRutaOptima()">
                     <i class="bi bi-diagram-3-fill"></i>
                     <span>Calcular ruta óptima</span>
                 </button>
@@ -115,7 +115,7 @@
     <!-- Contenedor del Mapa Leaflet -->
     <div id="mapAsignacionContainer" class="flex-grow-1 position-relative asig-map-wrap">
         <!-- Mensaje flotante superior -->
-        <div id="msgFlotanteMapa" class="position-absolute shadow-sm px-3 py-1 bg-white border rounded small fw-semibold" style="top: 14px; left: 60px; z-index: 1000; color: #0F6856; border-color: #B8E2D8 !important;">
+        <div id="msgFlotanteMapa" class="position-absolute shadow-sm px-3 py-1 bg-white border rounded small fw-semibold" style="top: 14px; left: 60px; z-index: 1000; color: #2563EB; border-color: #BFDBFE !important;">
             <i class="bi bi-cursor-fill me-1 text-primary"></i> Pulse en el mapa para establecer el punto de partida
         </div>
 
@@ -124,7 +124,7 @@
             <div class="fw-bold text-dark small" id="lblMetricaDistancia">Distancia: -</div>
             <div class="text-muted small mb-2" id="lblMetricaTiempo">Tiempo est: - (Vel: 20 km/h)</div>
             <div class="d-flex align-items-center gap-1 pt-1 border-top">
-                <button type="button" id="btnAnimToggle" class="btn btn-xs btn-primary py-0 px-2" style="background-color: #0F6856; border-color: #0F6856; font-size: 0.72rem;" onclick="toggleAnimacionRuta()">
+                <button type="button" id="btnAnimToggle" class="btn btn-xs btn-primary py-0 px-2" style="background-color: #2563EB; border-color: #2563EB; font-size: 0.72rem;" onclick="toggleAnimacionRuta()">
                     <i class="bi bi-pause-fill" id="iconAnimToggle"></i> <span id="lblAnimToggle">Pausar</span>
                 </button>
                 <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 0.72rem;" onclick="reiniciarAnimacionRuta()" title="Repetir recorrido">
@@ -183,7 +183,7 @@
         // Marcador pin azul para el punto de partida
         const blueIcon = L.divIcon({
             className: 'custom-pin-partida',
-            html: '<div style="background-color: #0F6856; color: white; width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.3); border: 2px solid white;"><i class="bi bi-house-door-fill" style="transform: rotate(45deg); font-size: 14px;"></i></div>',
+            html: '<div style="background-color: #2563EB; color: white; width: 32px; height: 32px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.3); border: 2px solid white;"><i class="bi bi-house-door-fill" style="transform: rotate(45deg); font-size: 14px;"></i></div>',
             iconSize: [32, 32],
             iconAnchor: [16, 32]
         });
@@ -235,8 +235,7 @@
                 }
             })
             .catch(() => {
-                const defCount = tecnico === "Pedro" ? 9 : (tecnico === "Marco Alejandro" ? 0 : 4);
-                badge.innerText = `Pendientes actuales: ${defCount}`;
+                badge.innerText = 'Pendientes actuales: 0';
             });
     }
 
@@ -303,7 +302,7 @@
             html += `
             <div class="card p-2 mb-2 border shadow-sm asig-stop-card" id="asig-card-${idx}" style="border-radius: 6px; background: #FFFFFF; font-size: 0.8rem; cursor: pointer;" onclick="irAParadaAnimada(${p.indiceVerticeRuta || 0}, ${idx})">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="badge bg-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 22px; height: 22px; font-size: 0.7rem; background-color: #0F6856 !important;">
+                    <span class="badge bg-primary rounded-circle d-flex align-items-center justify-content-center" style="width: 22px; height: 22px; font-size: 0.7rem; background-color: #2563EB !important;">
                         ${p.ordenSecuencia}
                     </span>
                     <span class="font-monospace fw-bold text-dark">COD. ${p.codFijo || p.idCodigo || '-'}</span>
@@ -349,7 +348,7 @@
         data.puntos.forEach(p => {
             if (p.accesoCalleLat && p.accesoCalleLon) {
                 L.polyline([[p.accesoCalleLat, p.accesoCalleLon], [p.latitud, p.longitud]], {
-                    color: '#0F6856',
+                    color: '#2563EB',
                     weight: 1.8,
                     dashArray: '4, 4',
                     opacity: 0.85
@@ -377,7 +376,7 @@
                 coords: data.coordenadasRuta,
                 stopVertices: stopVerts,
                 color: '#2563EB',
-                markerColor: '#0F6856',
+                markerColor: '#2563EB',
                 speed: speedSel ? parseFloat(speedSel.value) : 1,
                 baseMetersPerSec: 110,
                 pauseMsAtStop: 380,
