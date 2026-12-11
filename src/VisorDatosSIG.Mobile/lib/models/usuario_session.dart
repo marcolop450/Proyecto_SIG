@@ -15,12 +15,20 @@ class UsuarioSession {
 
   bool get isAdmin => roles.any((r) => r.toLowerCase().contains('admin'));
   bool get isOperador => roles.any((r) => r.toLowerCase().contains('operador'));
+  bool get isCortador => roles.any((r) => r.toLowerCase().contains('cortador'));
+  bool get isReconectador => roles.any((r) => r.toLowerCase().contains('reconexion') || r.toLowerCase().contains('reconector'));
+  bool get isLecturador => roles.any((r) => r.toLowerCase().contains('lecturador'));
+  bool get isTecnicoCampo => isCortador || isReconectador || isLecturador;
   bool get isConsultor =>
-      roles.any((r) => r.toLowerCase().contains('consultor')) || (!isAdmin && !isOperador);
+      roles.any((r) => r.toLowerCase().contains('consultor')) ||
+      (!isAdmin && !isOperador && !isTecnicoCampo);
 
   String get roleDisplayName {
     if (isAdmin) return 'Administrador';
-    if (isOperador) return 'Operador de Campo';
+    if (isOperador) return 'Operador SIG';
+    if (isCortador && !isReconectador) return 'Tecnico Cortador';
+    if (isReconectador) return 'Reconectador / Lecturador';
+    if (isLecturador) return 'Lecturador de Campo';
     return 'Consultor Territorial';
   }
 
@@ -29,7 +37,13 @@ class UsuarioSession {
       return 'Acceso total al sistema, catastro, suministros y configuración.';
     }
     if (isOperador) {
-      return 'Gestión operativa en campo, cortes, reconexiones y estados.';
+      return 'Planificación operativa, cortes, reconexiones, monitoreo y catastro.';
+    }
+    if (isCortador && !isReconectador) {
+      return 'Ejecución de órdenes de corte asignadas y telemetría GPS en campo.';
+    }
+    if (isReconectador || isLecturador) {
+      return 'Ejecución de órdenes de reconexión, lectura de medidores y telemetría GPS.';
     }
     return 'Consulta de padrón territorial y visor cartográfico en modo lectura.';
   }

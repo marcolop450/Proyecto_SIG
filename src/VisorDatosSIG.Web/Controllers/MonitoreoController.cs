@@ -4,7 +4,7 @@ using VisorDatosSIG.Application.Interfaces;
 
 namespace VisorDatosSIG.Web.Controllers;
 
-[Authorize]
+[Authorize(Roles = "Administrador,Operador,Cortador,Reconexion,Lecturador")]
 public class MonitoreoController : Controller
 {
     private readonly IDijkstraRoutingService _routingService;
@@ -19,16 +19,30 @@ public class MonitoreoController : Controller
     [Route("MonitoreoPersonal.aspx")]
     [Route("MoniCortes.aspx")]
     [Route("MoniReconexion.aspx")]
-    public async Task<IActionResult> Personal(string? fecha = "2026-09-26", string? trabajador = "Pedro", string? actividad = "Corte")
+    public async Task<IActionResult> Personal(string? fecha = "2026-09-26", string? trabajador = null, string? actividad = "Corte")
     {
-        ViewBag.Fecha = fecha ?? "2026-09-26";
-        ViewBag.Trabajador = trabajador ?? "Pedro";
-        ViewBag.Actividad = actividad ?? "Corte";
-        var tecnicos = await _routingService.ObtenerTecnicosActivosAsync();
-        if (!tecnicos.Contains("Todos")) tecnicos.Add("Todos");
-        ViewBag.Trabajadores = tecnicos;
+        bool esPlanificador = User.IsInRole("Administrador") || User.IsInRole("Operador");
+        string targetTrabajador = esPlanificador
+            ? (!string.IsNullOrWhiteSpace(trabajador) ? trabajador : "Pedro")
+            : (User.Identity?.Name ?? "Pedro");
 
-        var monitoreo = await _routingService.ObtenerMonitoreoPersonalAsync(fecha, trabajador, actividad);
+        ViewBag.EsPlanificador = esPlanificador;
+        ViewBag.Fecha = fecha ?? "2026-09-26";
+        ViewBag.Trabajador = targetTrabajador;
+        ViewBag.Actividad = actividad ?? "Corte";
+
+        if (esPlanificador)
+        {
+            var tecnicos = await _routingService.ObtenerTecnicosActivosAsync();
+            if (!tecnicos.Contains("Todos")) tecnicos.Add("Todos");
+            ViewBag.Trabajadores = tecnicos;
+        }
+        else
+        {
+            ViewBag.Trabajadores = new List<string> { targetTrabajador };
+        }
+
+        var monitoreo = await _routingService.ObtenerMonitoreoPersonalAsync(fecha, targetTrabajador, actividad);
         return View(monitoreo);
     }
 }

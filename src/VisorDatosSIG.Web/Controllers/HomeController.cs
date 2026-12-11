@@ -17,11 +17,17 @@ public class HomeController : Controller
     [AllowAnonymous]
     public async Task<IActionResult> Index()
     {
-        var stats = await _geoDataService.ObtenerEstadisticasAsync();
         if (User.Identity?.IsAuthenticated == true)
         {
-            return View("Index", stats);
+            if (User.IsInRole("Administrador") || User.IsInRole("Operador"))
+                return RedirectToAction("General", "Dashboard");
+            if (User.IsInRole("Cortador"))
+                return RedirectToAction("Cortes", "Ejecucion");
+            if (User.IsInRole("Reconexion") || User.IsInRole("Lecturador"))
+                return RedirectToAction("Reconexiones", "Ejecucion");
+            return RedirectToAction("General", "Dashboard");
         }
+        var stats = await _geoDataService.ObtenerEstadisticasAsync();
         return View("Landing", stats);
     }
 

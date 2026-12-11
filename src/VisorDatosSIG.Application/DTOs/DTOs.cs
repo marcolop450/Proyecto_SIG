@@ -106,6 +106,9 @@ public class PuntoRutaDto
     public string? NombreTitular { get; set; }
     public double Latitud { get; set; }
     public double Longitud { get; set; }
+    public double AccesoCalleLat { get; set; }
+    public double AccesoCalleLon { get; set; }
+    public int IndiceVerticeRuta { get; set; }
     public string? Estado { get; set; }
     public double DistanciaTramoM { get; set; }
     public double DistanciaAcumuladaM { get; set; }
@@ -148,6 +151,7 @@ public class MonitoreoRecorridoDto
     public string Actividad { get; set; } = "Corte";
     public string UltimaPosicionFecha { get; set; } = "2026-09-26 08:59:00";
     public List<PosicionGpsDto> Posiciones { get; set; } = new();
+    public List<double[]> CoordenadasRutaVial { get; set; } = new();
 }
 
 public class PosicionGpsDto
@@ -162,6 +166,7 @@ public class PosicionGpsDto
     public string EstadoOperativo { get; set; } = string.Empty;
     public int? IdDetalle { get; set; }
     public int? CodFijo { get; set; }
+    public int IndiceVerticeRuta { get; set; }
 }
 
 public class RegistrarEjecucionOrdenDto

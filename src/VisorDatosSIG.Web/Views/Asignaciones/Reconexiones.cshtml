@@ -119,10 +119,24 @@
             <i class="bi bi-cursor-fill me-1 text-primary"></i> Pulse en el mapa para establecer el punto de partida
         </div>
 
-        <!-- Indicador de parámetros en mapa -->
-        <div id="cardMetricasRutaRecon" class="position-absolute shadow-sm p-2 bg-white border rounded small" style="top: 14px; right: 14px; z-index: 1000; display: none;">
+        <!-- Indicador de parámetros y animación en mapa -->
+        <div id="cardMetricasRutaRecon" class="position-absolute shadow-sm p-2 bg-white border rounded small" style="top: 14px; right: 14px; z-index: 1000; display: none; min-width: 220px;">
             <div class="fw-bold text-dark small" id="lblMetricaDistanciaRecon">Ruta sobre dbo.Vias · Velocidad 20</div>
-            <div class="text-muted small" id="lblMetricaDetalleRecon">Distancia acumulada: - m</div>
+            <div class="text-muted small mb-2" id="lblMetricaDetalleRecon">Distancia acumulada: - m</div>
+            <div class="d-flex align-items-center gap-1 pt-1 border-top">
+                <button type="button" id="btnAnimToggleRecon" class="btn btn-xs btn-primary py-0 px-2" style="background-color: #7C3AED; border-color: #7C3AED; font-size: 0.72rem;" onclick="toggleAnimacionRutaRecon()">
+                    <i class="bi bi-pause-fill" id="iconAnimToggleRecon"></i> <span id="lblAnimToggleRecon">Pausar</span>
+                </button>
+                <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 0.72rem;" onclick="reiniciarAnimacionRutaRecon()" title="Repetir recorrido">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>
+                <select id="selVelAnimRutaRecon" class="form-select form-select-sm py-0 px-1" style="font-size: 0.7rem; width: 58px;" onchange="cambiarVelocidadAnimRutaRecon(this.value)">
+                    <option value="1">1x</option>
+                    <option value="2">2x</option>
+                    <option value="4">4x</option>
+                </select>
+            </div>
+            <div class="small fw-semibold mt-1" id="lblStopAnimadoRecon" style="font-size: 0.7rem; color: #7C3AED;"></div>
         </div>
 
         <div id="mapRecon" style="width: 100%; height: 100%;"></div>
@@ -134,7 +148,10 @@
     let mapRecon;
     let markerPartidaRecon;
     let layerRutaPolylineRecon;
+    let layerArrowsRecon;
+    let layerConnectorsRecon;
     let layerMarkersPuntosRecon;
+    let routeAnimatorRecon = null;
     let startLatRecon = -16.37971016;
     let startLonRecon = -60.96092220;
     let rutaCalculadaReconActual = null;
@@ -180,6 +197,8 @@
             actualizarPuntoPartidaRecon(e.latlng.lat, e.latlng.lng);
         });
 
+        layerArrowsRecon = L.featureGroup().addTo(mapRecon);
+        layerConnectorsRecon = L.featureGroup().addTo(mapRecon);
         layerMarkersPuntosRecon = L.featureGroup().addTo(mapRecon);
     }
 
@@ -199,8 +218,15 @@
     function cambiarTecnicoRecon() {
         const tecnico = document.getElementById('selReconectador').value;
         const badge = document.getElementById('badgePendientesRecon');
-        const count = tecnico === "Pedro" ? 4 : (tecnico === "Marco Alejandro" ? 2 : 0);
-        badge.innerText = `Pendientes actuales: ${count}`;
+        fetch(`/api/asignaciones/pendientes?usuario=${encodeURIComponent(tecnico)}&tipo=Reconexion`)
+            .then(res => res.json())
+            .then(data => {
+                const count = Array.isArray(data) ? data.length : 0;
+                badge.innerText = `Pendientes actuales: ${count}`;
+            })
+            .catch(() => {
+                badge.innerText = 'Pendientes actuales: 0';
+            });
     }
 
     function calcularRutaOptimaRecon() {
@@ -259,9 +285,9 @@
         lblContador.innerText = `${puntos.length} puntos`;
 
         let html = '';
-        puntos.forEach(p => {
+        puntos.forEach((p, idx) => {
             html += `
-            <div class="card p-2 mb-2 border shadow-sm" style="border-radius: 6px; background: #FFFFFF; font-size: 0.8rem;">
+            <div class="card p-2 mb-2 border shadow-sm recon-stop-card" id="recon-card-${idx}" style="border-radius: 6px; background: #FFFFFF; font-size: 0.8rem; cursor: pointer;" onclick="irAParadaAnimadaRecon(${p.indiceVerticeRuta || 0}, ${idx})">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <span class="badge rounded-circle d-flex align-items-center justify-content-center text-white" style="width: 22px; height: 22px; font-size: 0.7rem; background-color: #7C3AED !important;">
                         ${p.ordenSecuencia}
@@ -283,26 +309,38 @@
     }
 
     function renderizarRutaReconEnMapa(data) {
-        if (layerRutaPolylineRecon && mapRecon.hasLayer(layerRutaPolylineRecon)) {
-            mapRecon.removeLayer(layerRutaPolylineRecon);
-        }
-        if (layerMarkersPuntosRecon) {
-            layerMarkersPuntosRecon.clearLayers();
-        }
+        if (routeAnimatorRecon) { routeAnimatorRecon.destroy(); routeAnimatorRecon = null; }
+        if (layerRutaPolylineRecon && mapRecon.hasLayer(layerRutaPolylineRecon)) mapRecon.removeLayer(layerRutaPolylineRecon);
+        if (layerArrowsRecon) layerArrowsRecon.clearLayers();
+        if (layerConnectorsRecon) layerConnectorsRecon.clearLayers();
+        if (layerMarkersPuntosRecon) layerMarkersPuntosRecon.clearLayers();
 
-        // Trazar polilínea azul/violeta sobre la red vial
+        // Trazar guía tenue del recorrido vial completo y flechas direccionales
         if (data.coordenadasRuta && data.coordenadasRuta.length > 0) {
             layerRutaPolylineRecon = L.polyline(data.coordenadasRuta, {
                 color: '#7C3AED',
-                weight: 4.5,
-                opacity: 0.85,
+                weight: 4,
+                opacity: 0.25,
                 lineJoin: 'round'
             }).addTo(mapRecon);
+
+            if (window.GeoRouteUtils) {
+                GeoRouteUtils.addDirectionArrows(layerArrowsRecon, data.coordenadasRuta, '#6D28D9');
+            }
 
             mapRecon.fitBounds(layerRutaPolylineRecon.getBounds(), { padding: [40, 40] });
         }
 
         data.puntos.forEach(p => {
+            if (p.accesoCalleLat && p.accesoCalleLon) {
+                L.polyline([[p.accesoCalleLat, p.accesoCalleLon], [p.latitud, p.longitud]], {
+                    color: '#7C3AED',
+                    weight: 1.8,
+                    dashArray: '4, 4',
+                    opacity: 0.85
+                }).addTo(layerConnectorsRecon);
+            }
+
             const numIcon = L.divIcon({
                 className: 'marker-numero-recon',
                 html: `<div style="background-color: #7C3AED; color: white; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">${p.ordenSecuencia}</div>`,
@@ -312,14 +350,83 @@
 
             const m = L.marker([p.latitud, p.longitud], { icon: numIcon })
                 .bindPopup(`<strong>#${p.ordenSecuencia} · Cód: ${p.codFijo}</strong><br>${p.nombreTitular}<br>Estado actual: Cortado<br>Distancia acumulada: ${p.distanciaAcumuladaM} m`);
-            
             layerMarkersPuntosRecon.addLayer(m);
         });
+
+        if (window.GeoRouteUtils && data.coordenadasRuta && data.coordenadasRuta.length > 1) {
+            const stopVerts = data.puntos.map(p => p.indiceVerticeRuta || 0);
+            const speedSel = document.getElementById('selVelAnimRutaRecon');
+            routeAnimatorRecon = GeoRouteUtils.createAnimator({
+                map: mapRecon,
+                coords: data.coordenadasRuta,
+                stopVertices: stopVerts,
+                color: '#7C3AED',
+                markerColor: '#6D28D9',
+                speed: speedSel ? parseFloat(speedSel.value) : 1,
+                baseMetersPerSec: 110,
+                pauseMsAtStop: 380,
+                onStopReached: function (idx) {
+                    const p = data.puntos[idx];
+                    if (p) {
+                        document.getElementById('lblStopAnimadoRecon').innerText = `Llegada a #${p.ordenSecuencia} · Cód. ${p.codFijo}`;
+                        document.querySelectorAll('.recon-stop-card').forEach(el => el.classList.remove('border-primary', 'bg-light'));
+                        const card = document.getElementById(`recon-card-${idx}`);
+                        if (card) card.classList.add('border-primary', 'bg-light');
+                    }
+                },
+                onFinished: function () {
+                    document.getElementById('iconAnimToggleRecon').className = 'bi bi-play-fill';
+                    document.getElementById('lblAnimToggleRecon').innerText = 'Reproducir';
+                    document.getElementById('lblStopAnimadoRecon').innerText = `Recorrido completo (${data.puntos.length} puntos)`;
+                }
+            });
+            document.getElementById('iconAnimToggleRecon').className = 'bi bi-pause-fill';
+            document.getElementById('lblAnimToggleRecon').innerText = 'Pausar';
+            document.getElementById('lblStopAnimadoRecon').innerText = 'Iniciando recorrido por vías...';
+            routeAnimatorRecon.play();
+        }
 
         const cardMet = document.getElementById('cardMetricasRutaRecon');
         document.getElementById('lblMetricaDistanciaRecon').innerText = "Ruta sobre dbo.Vias · Velocidad 20";
         document.getElementById('lblMetricaDetalleRecon').innerText = `Distancia acumulada: ${data.distanciaTotalM.toLocaleString()} m (${data.tiempoEstimadoMinutos} min)`;
         cardMet.style.display = "block";
+    }
+
+    function toggleAnimacionRutaRecon() {
+        if (!routeAnimatorRecon) return;
+        if (routeAnimatorRecon.isPlaying()) {
+            routeAnimatorRecon.pause();
+            document.getElementById('iconAnimToggleRecon').className = 'bi bi-play-fill';
+            document.getElementById('lblAnimToggleRecon').innerText = 'Reproducir';
+        } else {
+            routeAnimatorRecon.play();
+            document.getElementById('iconAnimToggleRecon').className = 'bi bi-pause-fill';
+            document.getElementById('lblAnimToggleRecon').innerText = 'Pausar';
+        }
+    }
+
+    function reiniciarAnimacionRutaRecon() {
+        if (!routeAnimatorRecon) return;
+        document.getElementById('iconAnimToggleRecon').className = 'bi bi-pause-fill';
+        document.getElementById('lblAnimToggleRecon').innerText = 'Pausar';
+        routeAnimatorRecon.replay();
+    }
+
+    function cambiarVelocidadAnimRutaRecon(v) {
+        if (routeAnimatorRecon) routeAnimatorRecon.setSpeed(v);
+    }
+
+    function irAParadaAnimadaRecon(vIdx, idx) {
+        if (routeAnimatorRecon) {
+            routeAnimatorRecon.pause();
+            routeAnimatorRecon.seekVertex(vIdx);
+            document.getElementById('iconAnimToggleRecon').className = 'bi bi-play-fill';
+            document.getElementById('lblAnimToggleRecon').innerText = 'Reproducir';
+        }
+        if (rutaCalculadaReconActual && rutaCalculadaReconActual.puntos[idx]) {
+            const p = rutaCalculadaReconActual.puntos[idx];
+            mapRecon.panTo([p.latitud, p.longitud]);
+        }
     }
 
     function guardarAsignacionRecon() {

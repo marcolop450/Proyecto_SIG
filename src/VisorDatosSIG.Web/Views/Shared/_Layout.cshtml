@@ -156,8 +156,13 @@
         var currentAction = ViewContext.RouteData.Values["Action"]?.ToString() ?? "";
         bool isAdmin = User.IsInRole("Administrador");
         bool isOperador = User.IsInRole("Operador");
+        bool isCortador = User.IsInRole("Cortador");
+        bool isReconectador = User.IsInRole("Reconexion") || User.IsInRole("Lecturador");
         bool canPlanificar = isAdmin || isOperador;
-        bool canEjecutar = canPlanificar || User.IsInRole("Cortador") || User.IsInRole("Lecturador");
+        bool canEjecutarCortes = canPlanificar || isCortador;
+        bool canEjecutarReconexiones = canPlanificar || isReconectador;
+        bool canEjecutar = canEjecutarCortes || canEjecutarReconexiones;
+        bool canMonitorear = canPlanificar || isCortador || isReconectador;
 
         <!-- Barra Superior Horizontal Oficial (Top Navbar) -->
         <header class="navbar-sig">
@@ -218,13 +223,19 @@
                                 <i class="bi bi-play-circle"></i> Ejecución
                             </a>
                             <ul class="dropdown-menu dropdown-menu-sig shadow">
-                                <li><a class="dropdown-item" asp-controller="Ejecucion" asp-action="Cortes"><i class="bi bi-scissors me-1 text-danger"></i> Ejecución de Cortes</a></li>
-                                <li><a class="dropdown-item" asp-controller="Ejecucion" asp-action="Reconexiones"><i class="bi bi-arrow-repeat me-1 text-success"></i> Ejecución de Reconexión</a></li>
+                                @if (canEjecutarCortes)
+                                {
+                                    <li><a class="dropdown-item" asp-controller="Ejecucion" asp-action="Cortes"><i class="bi bi-scissors me-1 text-danger"></i> Ejecución de Cortes</a></li>
+                                }
+                                @if (canEjecutarReconexiones)
+                                {
+                                    <li><a class="dropdown-item" asp-controller="Ejecucion" asp-action="Reconexiones"><i class="bi bi-arrow-repeat me-1 text-success"></i> Ejecución de Reconexión</a></li>
+                                }
                             </ul>
                         </div>
                     }
 
-                    @if (canPlanificar)
+                    @if (canMonitorear)
                     {
                         <!-- 4. Menú Monitoreo -->
                         <div class="dropdown">
@@ -232,9 +243,12 @@
                                 <i class="bi bi-broadcast"></i> Monitoreo
                             </a>
                             <ul class="dropdown-menu dropdown-menu-sig shadow">
-                                <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal"><i class="bi bi-geo-alt-fill me-1 text-primary"></i> Monitoreo de personal</a></li>
-                                <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal" asp-route-actividad="Corte"><i class="bi bi-scissors me-1 text-warning"></i> Monitoreo de Cortes</a></li>
-                                <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal" asp-route-actividad="Reconexión"><i class="bi bi-arrow-repeat me-1 text-success"></i> Monitoreo de Reconexión</a></li>
+                                <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal"><i class="bi bi-geo-alt-fill me-1 text-primary"></i> @(canPlanificar ? "Monitoreo de personal" : "Mi monitoreo GPS")</a></li>
+                                @if (canPlanificar)
+                                {
+                                    <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal" asp-route-actividad="Corte"><i class="bi bi-scissors me-1 text-warning"></i> Monitoreo de Cortes</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Monitoreo" asp-action="Personal" asp-route-actividad="Reconexión"><i class="bi bi-arrow-repeat me-1 text-success"></i> Monitoreo de Reconexión</a></li>
+                                }
                             </ul>
                         </div>
                     }
@@ -313,11 +327,17 @@
                     {
                         <a asp-controller="Asignaciones" asp-action="Cortes" class="list-group-item list-group-item-action py-2"><i class="bi bi-scissors me-2 text-danger"></i> Asignación de Cortes</a>
                         <a asp-controller="Asignaciones" asp-action="Reconexiones" class="list-group-item list-group-item-action py-2"><i class="bi bi-arrow-repeat me-2 text-success"></i> Asignación de Reconexión</a>
-                        <a asp-controller="Monitoreo" asp-action="Personal" class="list-group-item list-group-item-action py-2"><i class="bi bi-broadcast me-2 text-primary"></i> Monitoreo de personal</a>
                     }
-                    @if (canEjecutar)
+                    @if (canMonitorear)
+                    {
+                        <a asp-controller="Monitoreo" asp-action="Personal" class="list-group-item list-group-item-action py-2"><i class="bi bi-broadcast me-2 text-primary"></i> @(canPlanificar ? "Monitoreo de personal" : "Mi monitoreo GPS")</a>
+                    }
+                    @if (canEjecutarCortes)
                     {
                         <a asp-controller="Ejecucion" asp-action="Cortes" class="list-group-item list-group-item-action py-2"><i class="bi bi-play-circle me-2 text-danger"></i> Ejecución de Cortes</a>
+                    }
+                    @if (canEjecutarReconexiones)
+                    {
                         <a asp-controller="Ejecucion" asp-action="Reconexiones" class="list-group-item list-group-item-action py-2"><i class="bi bi-play-circle me-2 text-success"></i> Ejecución de Reconexión</a>
                     }
                     @if (isAdmin)

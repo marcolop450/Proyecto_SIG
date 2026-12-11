@@ -17,14 +17,38 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+class _TabItem {
+  final String id;
+  final Widget screen;
+  final NavigationDestination destination;
+  final IconData drawerIcon;
+  final String drawerTitle;
+
+  const _TabItem({
+    required this.id,
+    required this.screen,
+    required this.destination,
+    required this.drawerIcon,
+    required this.drawerTitle,
+  });
+}
+
 class _HomeScreenState extends State<HomeScreen> {
-  int _currentIndex = 0;
+  String _selectedTabId = '';
   String _filtroConsultas = 'TODOS';
   String? _queryConsultas;
 
   void _handleNavigate(int tabIndex, {String? filtro, String? query}) {
     setState(() {
-      _currentIndex = tabIndex;
+      if (tabIndex == 1) {
+        _selectedTabId = 'visor';
+      } else if (tabIndex == 2) {
+        _selectedTabId = 'consultas';
+      } else if (tabIndex == 3) {
+        _selectedTabId = 'dashboard';
+      } else if (tabIndex == 0) {
+        _selectedTabId = 'ordenes';
+      }
       if (filtro != null) _filtroConsultas = filtro;
       if (query != null) _queryConsultas = query;
     });
@@ -35,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Cerrar Sesión', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: const Text('¿Está seguro de que desea salir del sistema VisorDatosSIG Móvil?'),
+        content: const Text('¿Está seguro de que desea salir del sistema GeoIT Operaciones Móvil?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -69,31 +93,108 @@ class _HomeScreenState extends State<HomeScreen> {
     final rolNombre = session?.roleDisplayName ?? 'Consultor Territorial';
     final isAdmin = session?.isAdmin ?? false;
     final isOperador = session?.isOperador ?? false;
+    final isCortador = session?.isCortador ?? false;
+    final isReconectador = session?.isReconectador ?? false;
+    final isLecturador = session?.isLecturador ?? false;
+    final canPlanificar = isAdmin || isOperador;
+    final canEjecutar = canPlanificar || isCortador || isReconectador || isLecturador;
+
+    final String? lockedActividad = canPlanificar
+        ? null
+        : (isCortador && !isReconectador ? 'Corte' : (isReconectador || isLecturador ? 'Reconexion' : null));
+
+    final String ordenLabel = lockedActividad == 'Corte'
+        ? 'Cortes'
+        : (lockedActividad == 'Reconexion' ? 'Reconexiones' : 'Órdenes');
 
     final Color roleColor = isAdmin
         ? const Color(0xFFB45309)
-        : (isOperador ? const Color(0xFF1E40AF) : const Color(0xFF475569));
+        : (isOperador
+            ? const Color(0xFF0F6856)
+            : (lockedActividad == 'Corte'
+                ? const Color(0xFFC62828)
+                : (lockedActividad == 'Reconexion'
+                    ? const Color(0xFF7C3AED)
+                    : const Color(0xFF475569))));
 
-    final screens = [
-      const CortesPendientesScreen(),
-      const MapScreen(),
-      SearchScreen(
-        key: ValueKey('$_filtroConsultas-$_queryConsultas'),
-        initialTipoPredio: _filtroConsultas,
-        initialQuery: _queryConsultas,
+    final tabs = <_TabItem>[
+      if (canEjecutar)
+        _TabItem(
+          id: 'ordenes',
+          screen: CortesPendientesScreen(lockedTipoActividad: lockedActividad),
+          destination: NavigationDestination(
+            icon: const Icon(Icons.assignment_outlined),
+            selectedIcon: const Icon(Icons.assignment, color: Color(0xFF0F6856)),
+            label: ordenLabel,
+          ),
+          drawerIcon: Icons.assignment_outlined,
+          drawerTitle: lockedActividad == 'Reconexion'
+              ? 'Bandeja de Reconexiones Pendientes'
+              : 'Bandeja de Cortes / Órdenes',
+        ),
+      if (canPlanificar || !canEjecutar)
+        _TabItem(
+          id: 'dashboard',
+          screen: DashboardScreen(onNavigate: _handleNavigate),
+          destination: const NavigationDestination(
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart, color: Color(0xFF0F6856)),
+            label: 'Dashboard',
+          ),
+          drawerIcon: Icons.bar_chart_outlined,
+          drawerTitle: 'Dashboard Estadístico',
+        ),
+      const _TabItem(
+        id: 'visor',
+        screen: MapScreen(),
+        destination: NavigationDestination(
+          icon: Icon(Icons.map_outlined),
+          selectedIcon: Icon(Icons.map, color: Color(0xFF0F6856)),
+          label: 'Visor',
+        ),
+        drawerIcon: Icons.map_outlined,
+        drawerTitle: 'Visor Cartográfico',
       ),
-      DashboardScreen(onNavigate: _handleNavigate),
-      const ProfileScreen(),
+      _TabItem(
+        id: 'consultas',
+        screen: SearchScreen(
+          key: ValueKey('$_filtroConsultas-$_queryConsultas'),
+          initialTipoPredio: _filtroConsultas,
+          initialQuery: _queryConsultas,
+        ),
+        destination: const NavigationDestination(
+          icon: Icon(Icons.search_outlined),
+          selectedIcon: Icon(Icons.search, color: Color(0xFF0F6856)),
+          label: 'Consultas',
+        ),
+        drawerIcon: Icons.search,
+        drawerTitle: 'Consultas y Padrón',
+      ),
+      const _TabItem(
+        id: 'perfil',
+        screen: ProfileScreen(),
+        destination: NavigationDestination(
+          icon: Icon(Icons.person_outline),
+          selectedIcon: Icon(Icons.person, color: Color(0xFF0F6856)),
+          label: 'Perfil',
+        ),
+        drawerIcon: Icons.person_outline,
+        drawerTitle: 'Perfil y Permisos del Usuario',
+      ),
     ];
 
+    final defaultTabId = (!canPlanificar && canEjecutar) ? 'ordenes' : tabs.first.id;
+    final activeId = tabs.any((t) => t.id == _selectedTabId) ? _selectedTabId : defaultTabId;
+    final activeIndex = tabs.indexWhere((t) => t.id == activeId);
+
     return Scaffold(
-      body: screens[_currentIndex],
+      body: tabs[activeIndex].screen,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
+        selectedIndex: activeIndex,
         onDestinationSelected: (idx) {
           setState(() {
-            _currentIndex = idx;
-            if (idx != 2) {
+            _selectedTabId = tabs[idx].id;
+            if (tabs[idx].id != 'consultas') {
               _filtroConsultas = 'TODOS';
               _queryConsultas = null;
             }
@@ -101,33 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
         },
         backgroundColor: Colors.white,
         indicatorColor: const Color(0xFF0F6856).withValues(alpha: 0.12),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.assignment_outlined),
-            selectedIcon: Icon(Icons.assignment, color: Color(0xFF0F6856)),
-            label: 'Órdenes',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.map_outlined),
-            selectedIcon: Icon(Icons.map, color: Color(0xFF0F6856)),
-            label: 'Visor',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.search_outlined),
-            selectedIcon: Icon(Icons.search, color: Color(0xFF0F6856)),
-            label: 'Consultas',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart, color: Color(0xFF0F6856)),
-            label: 'Dashboard',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person, color: Color(0xFF0F6856)),
-            label: 'Perfil',
-          ),
-        ],
+        destinations: tabs.map((t) => t.destination).toList(),
       ),
       drawer: Drawer(
         backgroundColor: const Color(0xFFF4F7F6),
@@ -189,51 +264,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            ListTile(
-              leading: const Icon(Icons.assignment_outlined, color: Color(0xFF0F6856)),
-              title: const Text('Bandeja de Órdenes Pendientes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              selected: _currentIndex == 0,
-              onTap: () {
-                Navigator.pop(context);
-                setState(() => _currentIndex = 0);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.map_outlined, color: Color(0xFF1E293B)),
-              title: const Text('Visor Cartográfico', style: TextStyle(fontSize: 13)),
-              selected: _currentIndex == 1,
-              onTap: () {
-                Navigator.pop(context);
-                setState(() => _currentIndex = 1);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.search, color: Color(0xFF1E293B)),
-              title: const Text('Consultas y Padrón', style: TextStyle(fontSize: 13)),
-              selected: _currentIndex == 2,
-              onTap: () {
-                Navigator.pop(context);
-                setState(() => _currentIndex = 2);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.bar_chart_outlined, color: Color(0xFF1E293B)),
-              title: const Text('Dashboard Estadístico', style: TextStyle(fontSize: 13)),
-              selected: _currentIndex == 3,
-              onTap: () {
-                Navigator.pop(context);
-                setState(() => _currentIndex = 3);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.person_outline, color: Color(0xFF1E293B)),
-              title: const Text('Perfil y Permisos del Usuario', style: TextStyle(fontSize: 13)),
-              selected: _currentIndex == 4,
-              onTap: () {
-                Navigator.pop(context);
-                setState(() => _currentIndex = 4);
-              },
-            ),
+            for (final tab in tabs)
+              ListTile(
+                leading: Icon(
+                  tab.drawerIcon,
+                  color: tab.id == activeId ? const Color(0xFF0F6856) : const Color(0xFF1E293B),
+                ),
+                title: Text(
+                  tab.drawerTitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: tab.id == activeId ? FontWeight.w600 : FontWeight.normal,
+                  ),
+                ),
+                selected: tab.id == activeId,
+                onTap: () {
+                  Navigator.pop(context);
+                  setState(() => _selectedTabId = tab.id);
+                },
+              ),
             const Divider(),
             if (isAdmin) ...[
               const Padding(

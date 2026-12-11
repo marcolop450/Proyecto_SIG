@@ -26,6 +26,7 @@ public class DashboardController : Controller
     }
 
     [HttpGet]
+    [Authorize(Roles = "Administrador,Operador")]
     [Route("Dashboard/Tecnico")]
     public async Task<IActionResult> Tecnico()
     {

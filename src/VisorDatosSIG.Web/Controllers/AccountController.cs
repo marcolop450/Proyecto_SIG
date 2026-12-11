@@ -17,13 +17,28 @@ public class AccountController : Controller
         _authService = authService;
     }
 
+    private IActionResult RedirectByRoles(IEnumerable<string> roles)
+    {
+        var list = roles.Select(r => r.Trim()).ToList();
+        bool isAdminOrOp = list.Any(r => r.Equals("Administrador", StringComparison.OrdinalIgnoreCase) ||
+                                         r.Equals("Operador", StringComparison.OrdinalIgnoreCase));
+        if (isAdminOrOp) return RedirectToAction("General", "Dashboard");
+        if (list.Any(r => r.Equals("Cortador", StringComparison.OrdinalIgnoreCase)))
+            return RedirectToAction("Cortes", "Ejecucion");
+        if (list.Any(r => r.Equals("Reconexion", StringComparison.OrdinalIgnoreCase) ||
+                          r.Equals("Lecturador", StringComparison.OrdinalIgnoreCase)))
+            return RedirectToAction("Reconexiones", "Ejecucion");
+        return RedirectToAction("General", "Dashboard");
+    }
+
     [HttpGet]
     [AllowAnonymous]
     public IActionResult Login(string? returnUrl = null)
     {
         if (User.Identity?.IsAuthenticated == true)
         {
-            return RedirectToAction("Index", "Home");
+            var roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value);
+            return RedirectByRoles(roles);
         }
         ViewData["ReturnUrl"] = returnUrl;
         return View(new LoginDto());
@@ -76,7 +91,7 @@ public class AccountController : Controller
             return Redirect(returnUrl);
         }
 
-        return RedirectToAction("Index", "Home");
+        return RedirectByRoles(userInfo.Roles);
     }
 
     [HttpGet]

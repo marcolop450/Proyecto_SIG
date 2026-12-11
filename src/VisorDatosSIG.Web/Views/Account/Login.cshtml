@@ -339,9 +339,14 @@
         }
 
         .roles-pills {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
             gap: 6px;
+        }
+        .roles-pills .role-pill {
+            flex: 1 1 calc(33.33% - 6px);
+            min-width: 92px;
         }
 
         .role-pill {
@@ -487,13 +492,21 @@
                         <i class="bi bi-shield-check text-primary"></i>
                         <span>Admin</span>
                     </div>
-                    <div class="role-pill" onclick="cargarCredenciales('Pedro', 'Admin123!')" title="Operador de Campo / Cortador">
+                    <div class="role-pill" onclick="cargarCredenciales('operador', 'Admin123!')" title="Operador Planificador">
+                        <i class="bi bi-diagram-3 text-info"></i>
+                        <span>Operador</span>
+                    </div>
+                    <div class="role-pill" onclick="cargarCredenciales('Pedro', 'Pedro123!')" title="Tecnico Cortador">
                         <i class="bi bi-scissors text-danger"></i>
                         <span>Cortador</span>
                     </div>
-                    <div class="role-pill" onclick="cargarCredenciales('Juan', 'Admin123!')" title="Lecturador / Reconector">
+                    <div class="role-pill" onclick="cargarCredenciales('Juan', 'Juan123!')" title="Lecturador y Reconectador">
                         <i class="bi bi-arrow-repeat text-success"></i>
-                        <span>Reconector</span>
+                        <span>Reconectador</span>
+                    </div>
+                    <div class="role-pill" onclick="cargarCredenciales('consultor', 'Admin123!')" title="Consultor Territorial">
+                        <i class="bi bi-eye text-secondary"></i>
+                        <span>Consultor</span>
                     </div>
                 </div>
             </div>

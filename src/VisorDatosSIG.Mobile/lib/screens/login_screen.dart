@@ -62,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F3EC),
+      backgroundColor: const Color(0xFFF4F7F6),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -232,7 +232,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ElevatedButton(
                             onPressed: _loading ? null : () => _handleLogin(),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2E4636),
+                              backgroundColor: const Color(0xFF0F6856),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
@@ -280,7 +280,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.badge_outlined, size: 18, color: Color(0xFF2E4636)),
+                              Icon(Icons.badge_outlined, size: 18, color: Color(0xFF0F6856)),
                               SizedBox(width: 8),
                               Text(
                                 'Acceso Rápido por Rol',
@@ -304,24 +304,46 @@ class _LoginScreenState extends State<LoginScreen> {
                             rolTitulo: 'Consultor',
                             usuario: 'consultor',
                             password: 'Admin123!',
-                            descripcion: 'Consulta de padrón y lectura territorial',
+                            descripcion: 'Dashboard, visor y consultas en solo lectura',
                             badgeColor: const Color(0xFF475569),
                             icono: Icons.visibility_outlined,
                           ),
                           const SizedBox(height: 8),
 
-                          // Rol 2: Operador
+                          // Rol 2: Cortador (Pedro)
                           _buildRoleButton(
-                            rolTitulo: 'Operador',
+                            rolTitulo: 'Cortador (Pedro)',
+                            usuario: 'Pedro',
+                            password: 'Pedro123!',
+                            descripcion: 'Bandeja exclusiva de cortes pendientes en campo',
+                            badgeColor: const Color(0xFFC62828),
+                            icono: Icons.content_cut_outlined,
+                          ),
+                          const SizedBox(height: 8),
+
+                          // Rol 3: Reconectador (Juan)
+                          _buildRoleButton(
+                            rolTitulo: 'Reconectador (Juan)',
+                            usuario: 'Juan',
+                            password: 'Juan123!',
+                            descripcion: 'Bandeja exclusiva de reconexiones en campo',
+                            badgeColor: const Color(0xFF7C3AED),
+                            icono: Icons.autorenew_outlined,
+                          ),
+                          const SizedBox(height: 8),
+
+                          // Rol 4: Operador
+                          _buildRoleButton(
+                            rolTitulo: 'Operador SIG',
                             usuario: 'operador',
                             password: 'Admin123!',
-                            descripcion: 'Operaciones de corte y reconexión en campo',
-                            badgeColor: const Color(0xFF1E40AF),
+                            descripcion: 'Cortes, reconexiones y control territorial',
+                            badgeColor: const Color(0xFF0F6856),
                             icono: Icons.build_outlined,
                           ),
                           const SizedBox(height: 8),
 
-                          // Rol 3: Administrador
+                          // Rol 5: Administrador
                           _buildRoleButton(
                             rolTitulo: 'Administrador',
                             usuario: 'admin',

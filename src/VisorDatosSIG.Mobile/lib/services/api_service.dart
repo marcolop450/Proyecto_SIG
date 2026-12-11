@@ -12,6 +12,8 @@ class ApiService {
   static bool get isAuthenticated => currentUserSession != null;
   static bool get isAdmin => currentUserSession?.isAdmin ?? false;
   static bool get isOperador => currentUserSession?.isOperador ?? false;
+  static bool get isCortador => currentUserSession?.isCortador ?? false;
+  static bool get isReconectador => currentUserSession?.isReconectador ?? false;
   static bool get isConsultor => currentUserSession?.isConsultor ?? true;
   static String get currentUserName => currentUserSession?.nombre ?? 'Usuario';
   static String get currentRoleName => currentUserSession?.roleDisplayName ?? 'Consultor';

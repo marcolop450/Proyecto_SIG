@@ -15,11 +15,15 @@ public class DijkstraRoutingService : IDijkstraRoutingService
     private readonly string _connectionString;
     private readonly WKTReader _wktReader;
 
-    // Grafo en memoria de la red vial local (dbo.Vias)
+    // Grafo dirigido en memoria de la red vial local (dbo.Vias con Sentido)
     private static readonly object _graphLock = new();
     private static bool _graphInitialized = false;
     private static readonly Dictionary<long, List<GraphEdge>> _adjacency = new();
-    private static readonly List<GraphNode> _allNodes = new();
+    private static readonly Dictionary<long, List<long>> _reverseAdj = new();
+    private static readonly Dictionary<long, GraphNode> _nodeLookup = new();
+    private static readonly HashSet<long> _sccNodes = new();
+    private static readonly List<StreetSegment> _allSegments = new();
+    private static readonly List<StreetSegment> _validSegments = new();
 
     public DijkstraRoutingService(IConfiguration configuration)
     {
@@ -39,22 +43,33 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             using var conn = new SqlConnection(_connectionString);
             conn.Open();
 
-            const string sql = "SELECT IdVia, Nombre, Geom.STAsText() AS Wkt FROM dbo.Vias WHERE Geom IS NOT NULL;";
+            const string sql = @"
+                SELECT IdVia, Nombre,
+                       CASE WHEN COL_LENGTH(N'dbo.Vias', N'Sentido') IS NOT NULL
+                            THEN CAST(ISNULL(Sentido, 0) AS INT)
+                            ELSE 0 END AS Sentido,
+                       Geom.STAsText() AS Wkt
+                FROM dbo.Vias
+                WHERE Geom IS NOT NULL;";
             var rows = conn.Query<dynamic>(sql);
 
             _adjacency.Clear();
-            _allNodes.Clear();
-            var uniqueNodes = new Dictionary<long, GraphNode>();
+            _reverseAdj.Clear();
+            _nodeLookup.Clear();
+            _sccNodes.Clear();
+            _allSegments.Clear();
+            _validSegments.Clear();
 
             foreach (var r in rows)
             {
                 string? wkt = (string?)r.Wkt;
                 if (string.IsNullOrWhiteSpace(wkt)) continue;
+                bool oneWay = r.Sentido != null && Convert.ToInt32(r.Sentido) == 1;
 
                 try
                 {
                     var geom = _wktReader.Read(wkt);
-                    ExtractEdgesFromGeometry(geom, uniqueNodes);
+                    ExtractEdgesFromGeometry(geom, oneWay);
                 }
                 catch
                 {
@@ -62,16 +77,65 @@ public class DijkstraRoutingService : IDijkstraRoutingService
                 }
             }
 
-            _allNodes.AddRange(uniqueNodes.Values);
+            // Calcular componente fuertemente conexa (alcanzable de ida y vuelta desde el centro urbano)
+            if (_nodeLookup.Count > 0)
+            {
+                long seedKey = _nodeLookup.Values
+                    .OrderBy(n => CalcularDistanciaHaversine(-16.37971, -60.96092, n.Lat, n.Lon))
+                    .First().Key;
+
+                var fwd = new HashSet<long> { seedKey };
+                var q = new Queue<long>();
+                q.Enqueue(seedKey);
+                while (q.Count > 0)
+                {
+                    long u = q.Dequeue();
+                    if (_adjacency.TryGetValue(u, out var edges))
+                    {
+                        foreach (var e in edges)
+                        {
+                            if (fwd.Add(e.TargetKey)) q.Enqueue(e.TargetKey);
+                        }
+                    }
+                }
+
+                var bwd = new HashSet<long> { seedKey };
+                q.Enqueue(seedKey);
+                while (q.Count > 0)
+                {
+                    long u = q.Dequeue();
+                    if (_reverseAdj.TryGetValue(u, out var preds))
+                    {
+                        foreach (var p in preds)
+                        {
+                            if (bwd.Add(p)) q.Enqueue(p);
+                        }
+                    }
+                }
+
+                foreach (var k in fwd)
+                {
+                    if (bwd.Contains(k)) _sccNodes.Add(k);
+                }
+
+                foreach (var seg in _allSegments)
+                {
+                    if (_sccNodes.Contains(seg.KeyU) && _sccNodes.Contains(seg.KeyV))
+                    {
+                        _validSegments.Add(seg);
+                    }
+                }
+            }
+
             _graphInitialized = true;
         }
     }
 
-    private void ExtractEdgesFromGeometry(Geometry geom, Dictionary<long, GraphNode> uniqueNodes)
+    private void ExtractEdgesFromGeometry(Geometry geom, bool oneWay)
     {
         if (geom is LineString ls)
         {
-            ProcessLineString(ls, uniqueNodes);
+            ProcessLineString(ls, oneWay);
         }
         else if (geom is MultiLineString mls)
         {
@@ -79,7 +143,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             {
                 if (mls.GetGeometryN(i) is LineString subLs)
                 {
-                    ProcessLineString(subLs, uniqueNodes);
+                    ProcessLineString(subLs, oneWay);
                 }
             }
         }
@@ -87,12 +151,12 @@ public class DijkstraRoutingService : IDijkstraRoutingService
         {
             for (int i = 0; i < gc.NumGeometries; i++)
             {
-                ExtractEdgesFromGeometry(gc.GetGeometryN(i), uniqueNodes);
+                ExtractEdgesFromGeometry(gc.GetGeometryN(i), oneWay);
             }
         }
     }
 
-    private void ProcessLineString(LineString ls, Dictionary<long, GraphNode> uniqueNodes)
+    private void ProcessLineString(LineString ls, bool oneWay)
     {
         var coords = ls.Coordinates;
         if (coords.Length < 2) return;
@@ -104,36 +168,43 @@ public class DijkstraRoutingService : IDijkstraRoutingService
 
             long k1 = GetNodeKey(c1.Y, c1.X);
             long k2 = GetNodeKey(c2.Y, c2.X);
-
-            if (!uniqueNodes.TryGetValue(k1, out var n1))
-            {
-                n1 = new GraphNode(k1, c1.Y, c1.X);
-                uniqueNodes[k1] = n1;
-            }
-
-            if (!uniqueNodes.TryGetValue(k2, out var n2))
-            {
-                n2 = new GraphNode(k2, c2.Y, c2.X);
-                uniqueNodes[k2] = n2;
-            }
+            if (k1 == k2) continue;
 
             double dist = CalcularDistanciaHaversine(c1.Y, c1.X, c2.Y, c2.X);
-            if (dist < 0.1) continue; // Evitar lazos idénticos
+            if (dist < 0.1) continue;
 
-            if (!_adjacency.TryGetValue(k1, out var list1))
-            {
-                list1 = new List<GraphEdge>();
-                _adjacency[k1] = list1;
-            }
-            list1.Add(new GraphEdge(k2, dist, c2.Y, c2.X));
+            if (!_nodeLookup.ContainsKey(k1)) _nodeLookup[k1] = new GraphNode(k1, c1.Y, c1.X);
+            if (!_nodeLookup.ContainsKey(k2)) _nodeLookup[k2] = new GraphNode(k2, c2.Y, c2.X);
 
-            if (!_adjacency.TryGetValue(k2, out var list2))
+            var seg = new StreetSegment(k1, k2, c1.Y, c1.X, c2.Y, c2.X, dist, oneWay);
+            _allSegments.Add(seg);
+
+            // Arista dirigida en el sentido digitalizado de la calle (c1 -> c2)
+            AddDirectedEdge(k1, k2, dist, c2.Y, c2.X);
+
+            // Solo agregar sentido contrario (c2 -> c1) si la calle NO es de un solo sentido
+            if (!oneWay)
             {
-                list2 = new List<GraphEdge>();
-                _adjacency[k2] = list2;
+                AddDirectedEdge(k2, k1, dist, c1.Y, c1.X);
             }
-            list2.Add(new GraphEdge(k1, dist, c1.Y, c1.X));
         }
+    }
+
+    private static void AddDirectedEdge(long fromKey, long toKey, double weight, double toLat, double toLon)
+    {
+        if (!_adjacency.TryGetValue(fromKey, out var list))
+        {
+            list = new List<GraphEdge>();
+            _adjacency[fromKey] = list;
+        }
+        list.Add(new GraphEdge(toKey, weight, toLat, toLon));
+
+        if (!_reverseAdj.TryGetValue(toKey, out var revList))
+        {
+            revList = new List<long>();
+            _reverseAdj[toKey] = revList;
+        }
+        revList.Add(fromKey);
     }
 
     private static long GetNodeKey(double lat, double lon)
@@ -143,27 +214,45 @@ public class DijkstraRoutingService : IDijkstraRoutingService
         return (rLat << 32) ^ (rLon & 0xFFFFFFFFL);
     }
 
-    private GraphNode FindClosestNode(double lat, double lon)
+    private SnappedPoint SnapToNearestSegment(double lat, double lon)
     {
-        if (_allNodes.Count == 0)
+        var pool = _validSegments.Count > 0 ? _validSegments : _allSegments;
+        if (pool.Count == 0)
         {
-            return new GraphNode(GetNodeKey(lat, lon), lat, lon);
+            var dummySeg = new StreetSegment(GetNodeKey(lat, lon), GetNodeKey(lat, lon), lat, lon, lat, lon, 0.0, false);
+            return new SnappedPoint(dummySeg, 0.0, lat, lon);
         }
 
-        GraphNode best = _allNodes[0];
-        double bestDist = CalcularDistanciaHaversine(lat, lon, best.Lat, best.Lon);
+        double cosLat = Math.Cos(lat * Math.PI / 180.0);
+        StreetSegment bestSeg = pool[0];
+        double bestT = 0.0;
+        double bestLat = bestSeg.LatU;
+        double bestLon = bestSeg.LonU;
+        double bestDist = double.MaxValue;
 
-        foreach (var node in _allNodes)
+        foreach (var seg in pool)
         {
-            double d = CalcularDistanciaHaversine(lat, lon, node.Lat, node.Lon);
+            double dx = (seg.LonV - seg.LonU) * cosLat;
+            double dy = seg.LatV - seg.LatU;
+            double px = (lon - seg.LonU) * cosLat;
+            double py = lat - seg.LatU;
+            double denom = dx * dx + dy * dy;
+            double t = denom < 1e-18 ? 0.0 : Math.Clamp((px * dx + py * dy) / denom, 0.0, 1.0);
+
+            double cLat = seg.LatU + t * (seg.LatV - seg.LatU);
+            double cLon = seg.LonU + t * (seg.LonV - seg.LonU);
+            double d = CalcularDistanciaHaversine(lat, lon, cLat, cLon);
             if (d < bestDist)
             {
                 bestDist = d;
-                best = node;
+                bestSeg = seg;
+                bestT = t;
+                bestLat = cLat;
+                bestLon = cLon;
             }
         }
 
-        return best;
+        return new SnappedPoint(bestSeg, bestT, bestLat, bestLon);
     }
 
     public async Task<RutaCalculadaDto> CalcularRutaOptimaAsync(CalcularRutaRequestDto request)
@@ -223,30 +312,35 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             medidores = GenerarPuntosFallback(request.PuntoPartidaLat, request.PuntoPartidaLon, request.CantidadCodigos, estadoRequerido);
         }
 
-        // 3. Optimización con Dijkstra (Nearest Neighbor sobre la red vial dbo.Vias)
-        var unvisited = medidores.Select((m, idx) => new TargetPoint {
-            IdDetalle = ((IDictionary<string, object>)m).ContainsKey("IdDetalle") && m.IdDetalle != null ? (int)m.IdDetalle : 0,
-            IdCodigo = (int?)m.IdCodigo,
-            CodFijo = (int?)m.CodFijo,
-            Nombre = (string?)m.Nombre ?? "TITULAR REGISTRADO",
-            Lat = (double)m.Latitud,
-            Lon = (double)m.Longitud,
-            Estado = estadoRequerido == 3 ? "Cortado" : "Para Corte"
+        // 3. Optimización con Dijkstra dirigido sobre la red vial dbo.Vias (proyectando cada medidor al eje de la calle)
+        var unvisited = medidores.Select(m =>
+        {
+            double mLat = (double)m.Latitud;
+            double mLon = (double)m.Longitud;
+            return new TargetPoint
+            {
+                IdDetalle = ((IDictionary<string, object>)m).ContainsKey("IdDetalle") && m.IdDetalle != null ? (int)m.IdDetalle : 0,
+                IdCodigo = (int?)m.IdCodigo,
+                CodFijo = (int?)m.CodFijo,
+                Nombre = (string?)m.Nombre ?? "TITULAR REGISTRADO",
+                Lat = mLat,
+                Lon = mLon,
+                Snap = SnapToNearestSegment(mLat, mLon),
+                Estado = estadoRequerido == 3 ? "Cortado" : "Para Corte"
+            };
         }).ToList();
 
         var rutaCompletaCoords = new List<double[]>();
         var puntosOrdenados = new List<PuntoRutaDto>();
 
-        double curLat = request.PuntoPartidaLat;
-        double curLon = request.PuntoPartidaLon;
-        rutaCompletaCoords.Add(new double[] { curLat, curLon });
+        SnappedPoint curSnap = SnapToNearestSegment(request.PuntoPartidaLat, request.PuntoPartidaLon);
+        rutaCompletaCoords.Add(new double[] { curSnap.CurbLat, curSnap.CurbLon });
 
         double distanciaAcumulada = 0;
         int orden = 1;
 
         while (unvisited.Count > 0)
         {
-            // Buscar el más cercano con Dijkstra sobre la red vial
             int bestIdx = 0;
             double minCost = double.MaxValue;
             List<double[]>? bestPath = null;
@@ -254,7 +348,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             for (int i = 0; i < unvisited.Count; i++)
             {
                 var candidate = unvisited[i];
-                var (path, dist) = CalcularCaminoDijkstra(curLat, curLon, candidate.Lat, candidate.Lon);
+                var (path, dist) = CalcularCaminoVialDirigido(curSnap, candidate.Snap!);
                 if (dist < minCost)
                 {
                     minCost = dist;
@@ -270,18 +364,20 @@ public class DijkstraRoutingService : IDijkstraRoutingService
 
             if (bestPath != null && bestPath.Count > 0)
             {
-                // Concatenar el camino por calles
                 foreach (var pt in bestPath)
                 {
-                    rutaCompletaCoords.Add(pt);
+                    if (rutaCompletaCoords.Count == 0 ||
+                        CalcularDistanciaHaversine(rutaCompletaCoords[^1][0], rutaCompletaCoords[^1][1], pt[0], pt[1]) > 0.5)
+                    {
+                        rutaCompletaCoords.Add(pt);
+                    }
                 }
             }
-            else
-            {
-                rutaCompletaCoords.Add(new double[] { chosen.Lat, chosen.Lon });
-            }
 
-            puntosOrdenados.Add(new PuntoRutaDto {
+            int idxVertice = Math.Max(0, rutaCompletaCoords.Count - 1);
+
+            puntosOrdenados.Add(new PuntoRutaDto
+            {
                 IdDetalle = chosen.IdDetalle,
                 OrdenSecuencia = orden++,
                 IdCodigo = chosen.IdCodigo,
@@ -289,13 +385,15 @@ public class DijkstraRoutingService : IDijkstraRoutingService
                 NombreTitular = chosen.Nombre,
                 Latitud = chosen.Lat,
                 Longitud = chosen.Lon,
+                AccesoCalleLat = chosen.Snap!.CurbLat,
+                AccesoCalleLon = chosen.Snap!.CurbLon,
+                IndiceVerticeRuta = idxVertice,
                 Estado = chosen.Estado,
                 DistanciaTramoM = Math.Round(minCost, 1),
                 DistanciaAcumuladaM = Math.Round(distanciaAcumulada, 1)
             });
 
-            curLat = chosen.Lat;
-            curLon = chosen.Lon;
+            curSnap = chosen.Snap!;
         }
 
         double velKmH = 20.0;
@@ -363,87 +461,125 @@ public class DijkstraRoutingService : IDijkstraRoutingService
         };
     }
 
-    private (List<double[]> Path, double Distance) CalcularCaminoDijkstra(double startLat, double startLon, double endLat, double endLon)
+    private (List<double[]> Path, double Distance) CalcularCaminoVialDirigido(SnappedPoint origin, SnappedPoint target)
     {
-        var startNode = FindClosestNode(startLat, startLon);
-        var endNode = FindClosestNode(endLat, endLon);
+        var s1 = origin.Seg;
+        var s2 = target.Seg;
 
-        if (startNode.Key == endNode.Key)
+        // Si ambos puntos caen en el mismo segmento vial y el avance respeta el sentido de la vía
+        if (s1.KeyU == s2.KeyU && s1.KeyV == s2.KeyV && (origin.T <= target.T || !s1.OneWay))
         {
-            double d = CalcularDistanciaHaversine(startLat, startLon, endLat, endLon);
-            return (new List<double[]> { new double[] { endLat, endLon } }, d);
+            double directDist = CalcularDistanciaHaversine(origin.CurbLat, origin.CurbLon, target.CurbLat, target.CurbLon);
+            return (new List<double[]>
+            {
+                new[] { origin.CurbLat, origin.CurbLon },
+                new[] { target.CurbLat, target.CurbLon }
+            }, directDist);
         }
 
         var dist = new Dictionary<long, double>();
-        var prev = new Dictionary<long, (long PrevKey, double Lat, double Lon)>();
+        var prev = new Dictionary<long, long?>();
         var pq = new PriorityQueue<long, double>();
 
-        dist[startNode.Key] = 0;
-        pq.Enqueue(startNode.Key, 0);
+        // Salida legal desde la proyección en el segmento origen
+        double costToV = Math.Max(0.0, (1.0 - origin.T) * s1.LengthM);
+        dist[s1.KeyV] = costToV;
+        prev[s1.KeyV] = null;
+        pq.Enqueue(s1.KeyV, costToV);
 
-        bool found = false;
+        if (!s1.OneWay)
+        {
+            double costToU = Math.Max(0.0, origin.T * s1.LengthM);
+            if (!dist.TryGetValue(s1.KeyU, out var oldU) || costToU < oldU)
+            {
+                dist[s1.KeyU] = costToU;
+                prev[s1.KeyU] = null;
+                pq.Enqueue(s1.KeyU, costToU);
+            }
+        }
+
+        bool settledU = false;
+        bool settledV = s2.OneWay; // Si es un sentido, solo se puede entrar por KeyU
 
         while (pq.Count > 0)
         {
-            var uKey = pq.Dequeue();
+            pq.TryDequeue(out long uKey, out double pqDist);
+            if (pqDist > dist.GetValueOrDefault(uKey, double.MaxValue)) continue;
 
-            if (uKey == endNode.Key)
-            {
-                found = true;
-                break;
-            }
-
-            double currentDist = dist[uKey];
+            if (uKey == s2.KeyU) settledU = true;
+            if (uKey == s2.KeyV) settledV = true;
+            if (settledU && settledV) break;
 
             if (_adjacency.TryGetValue(uKey, out var edges))
             {
                 foreach (var edge in edges)
                 {
-                    double alt = currentDist + edge.Weight;
+                    if (_sccNodes.Count > 0 && !_sccNodes.Contains(edge.TargetKey)) continue;
+                    double alt = pqDist + edge.Weight;
                     if (!dist.TryGetValue(edge.TargetKey, out var oldDist) || alt < oldDist)
                     {
                         dist[edge.TargetKey] = alt;
-                        prev[edge.TargetKey] = (uKey, edge.Lat, edge.Lon);
+                        prev[edge.TargetKey] = uKey;
                         pq.Enqueue(edge.TargetKey, alt);
                     }
                 }
             }
         }
 
-        var path = new List<double[]>();
-        if (!found)
+        double candU = dist.TryGetValue(s2.KeyU, out var dU)
+            ? dU + Math.Max(0.0, target.T * s2.LengthM)
+            : double.MaxValue;
+
+        double candV = (!s2.OneWay && dist.TryGetValue(s2.KeyV, out var dV))
+            ? dV + Math.Max(0.0, (1.0 - target.T) * s2.LengthM)
+            : double.MaxValue;
+
+        long? chosenEnd = null;
+        double totalDist = double.MaxValue;
+
+        if (candU <= candV && candU < double.MaxValue)
         {
-            // Si la red tiene componentes disconexas, aproximar por línea de calle directa
-            path.Add(new double[] { endLat, endLon });
-            double direct = CalcularDistanciaHaversine(startLat, startLon, endLat, endLon);
-            return (path, direct);
+            chosenEnd = s2.KeyU;
+            totalDist = candU;
+        }
+        else if (candV < double.MaxValue)
+        {
+            chosenEnd = s2.KeyV;
+            totalDist = candV;
         }
 
-        long curr = endNode.Key;
-        var stack = new Stack<double[]>();
-        stack.Push(new double[] { endNode.Lat, endNode.Lon });
+        var path = new List<double[]> { new[] { origin.CurbLat, origin.CurbLon } };
 
-        while (prev.TryGetValue(curr, out var pInfo))
+        if (chosenEnd == null)
         {
-            stack.Push(new double[] { pInfo.Lat, pInfo.Lon });
-            curr = pInfo.PrevKey;
-            if (curr == startNode.Key) break;
+            path.Add(new[] { target.CurbLat, target.CurbLon });
+            return (path, CalcularDistanciaHaversine(origin.CurbLat, origin.CurbLon, target.CurbLat, target.CurbLon));
+        }
+
+        var stack = new Stack<long>();
+        long? curr = chosenEnd;
+        while (curr != null)
+        {
+            stack.Push(curr.Value);
+            curr = prev.TryGetValue(curr.Value, out var p) ? p : null;
         }
 
         while (stack.Count > 0)
         {
-            path.Add(stack.Pop());
+            long k = stack.Pop();
+            if (_nodeLookup.TryGetValue(k, out var node))
+            {
+                if (CalcularDistanciaHaversine(path[^1][0], path[^1][1], node.Lat, node.Lon) > 0.5)
+                {
+                    path.Add(new[] { node.Lat, node.Lon });
+                }
+            }
         }
 
-        // Agregar el punto final exacto si difiere ligeramente del nodo de calle
-        if (CalcularDistanciaHaversine(endNode.Lat, endNode.Lon, endLat, endLon) > 1.0)
+        if (CalcularDistanciaHaversine(path[^1][0], path[^1][1], target.CurbLat, target.CurbLon) > 0.5)
         {
-            path.Add(new double[] { endLat, endLon });
+            path.Add(new[] { target.CurbLat, target.CurbLon });
         }
-
-        double totalDist = dist[endNode.Key] 
-            + CalcularDistanciaHaversine(startLat, startLon, startNode.Lat, startNode.Lon)
-            + CalcularDistanciaHaversine(endNode.Lat, endNode.Lon, endLat, endLon);
 
         return (path, totalDist);
     }
@@ -579,12 +715,33 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             posiciones = GenerarTelemetriaDemo(targetTrabajador, targetFecha);
         }
 
+        EnsureGraphLoaded();
+
+        var rutaVial = new List<double[]>();
         double distTotal = 0.0;
-        for (int i = 1; i < posiciones.Count; i++)
+
+        if (posiciones.Count > 0)
         {
-            distTotal += CalcularDistanciaHaversine(
-                posiciones[i - 1].Latitud, posiciones[i - 1].Longitud,
-                posiciones[i].Latitud, posiciones[i].Longitud);
+            var prevSnap = SnapToNearestSegment(posiciones[0].Latitud, posiciones[0].Longitud);
+            rutaVial.Add(new[] { prevSnap.CurbLat, prevSnap.CurbLon });
+            posiciones[0].IndiceVerticeRuta = 0;
+
+            for (int i = 1; i < posiciones.Count; i++)
+            {
+                var curSnap = SnapToNearestSegment(posiciones[i].Latitud, posiciones[i].Longitud);
+                var (segPath, segDist) = CalcularCaminoVialDirigido(prevSnap, curSnap);
+                distTotal += segDist;
+
+                foreach (var pt in segPath)
+                {
+                    if (CalcularDistanciaHaversine(rutaVial[^1][0], rutaVial[^1][1], pt[0], pt[1]) > 0.5)
+                    {
+                        rutaVial.Add(pt);
+                    }
+                }
+                posiciones[i].IndiceVerticeRuta = Math.Max(0, rutaVial.Count - 1);
+                prevSnap = curSnap;
+            }
         }
         distTotal = Math.Round(distTotal, 1);
 
@@ -599,7 +756,8 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             NombreTrabajador = targetTrabajador,
             Actividad = targetActividad,
             UltimaPosicionFecha = ultimaFecha,
-            Posiciones = posiciones
+            Posiciones = posiciones,
+            CoordenadasRutaVial = rutaVial
         };
     }
 
@@ -904,6 +1062,8 @@ public class DijkstraRoutingService : IDijkstraRoutingService
 
     private record GraphNode(long Key, double Lat, double Lon);
     private record GraphEdge(long TargetKey, double Weight, double Lat, double Lon);
+    private record StreetSegment(long KeyU, long KeyV, double LatU, double LonU, double LatV, double LonV, double LengthM, bool OneWay);
+    private record SnappedPoint(StreetSegment Seg, double T, double CurbLat, double CurbLon);
     private class TargetPoint
     {
         public int IdDetalle { get; set; }
@@ -912,6 +1072,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
         public string Nombre { get; set; } = string.Empty;
         public double Lat { get; set; }
         public double Lon { get; set; }
+        public SnappedPoint? Snap { get; set; }
         public string Estado { get; set; } = string.Empty;
     }
 }

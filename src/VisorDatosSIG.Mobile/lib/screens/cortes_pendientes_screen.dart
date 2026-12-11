@@ -7,7 +7,9 @@ import 'ejecucion_orden_screen.dart';
 import 'login_screen.dart';
 
 class CortesPendientesScreen extends StatefulWidget {
-  const CortesPendientesScreen({super.key});
+  final String? lockedTipoActividad;
+
+  const CortesPendientesScreen({super.key, this.lockedTipoActividad});
 
   @override
   State<CortesPendientesScreen> createState() => _CortesPendientesScreenState();
@@ -15,7 +17,7 @@ class CortesPendientesScreen extends StatefulWidget {
 
 class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
   List<OrdenTrabajo> _ordenes = [];
-  String _tipoActividad = 'Corte'; // 'Corte' o 'Reconexion'
+  late String _tipoActividad; // 'Corte' o 'Reconexion'
   bool _loading = true;
   String? _errorMensaje;
   bool _monitoreoActivo = false;
@@ -25,6 +27,7 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
   @override
   void initState() {
     super.initState();
+    _tipoActividad = widget.lockedTipoActividad ?? 'Corte';
     _cargarOrdenes();
   }
 
@@ -209,52 +212,54 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
       ),
       body: Column(
         children: [
-          // Selector de Bandeja: Corte vs Reconexion
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: ChoiceChip(
-                    label: const Center(child: Text('Cortes')),
-                    selected: _tipoActividad == 'Corte',
-                    selectedColor: const Color(0xFF0F6856),
-                    labelStyle: TextStyle(
-                      color: _tipoActividad == 'Corte' ? Colors.white : const Color(0xFF1E293B),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
+          if (widget.lockedTipoActividad == null) ...[
+            // Selector de Bandeja: Corte vs Reconexion (solo Admin/Operador)
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      label: const Center(child: Text('Cortes')),
+                      selected: _tipoActividad == 'Corte',
+                      selectedColor: const Color(0xFF0F6856),
+                      labelStyle: TextStyle(
+                        color: _tipoActividad == 'Corte' ? Colors.white : const Color(0xFF1E293B),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                      onSelected: (_) {
+                        if (_tipoActividad != 'Corte') {
+                          setState(() => _tipoActividad = 'Corte');
+                          _cargarOrdenes();
+                        }
+                      },
                     ),
-                    onSelected: (_) {
-                      if (_tipoActividad != 'Corte') {
-                        setState(() => _tipoActividad = 'Corte');
-                        _cargarOrdenes();
-                      }
-                    },
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ChoiceChip(
-                    label: const Center(child: Text('Reconexiones')),
-                    selected: _tipoActividad == 'Reconexion',
-                    selectedColor: const Color(0xFF0F6856),
-                    labelStyle: TextStyle(
-                      color: _tipoActividad == 'Reconexion' ? Colors.white : const Color(0xFF1E293B),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ChoiceChip(
+                      label: const Center(child: Text('Reconexiones')),
+                      selected: _tipoActividad == 'Reconexion',
+                      selectedColor: const Color(0xFF0F6856),
+                      labelStyle: TextStyle(
+                        color: _tipoActividad == 'Reconexion' ? Colors.white : const Color(0xFF1E293B),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                      onSelected: (_) {
+                        if (_tipoActividad != 'Reconexion') {
+                          setState(() => _tipoActividad = 'Reconexion');
+                          _cargarOrdenes();
+                        }
+                      },
                     ),
-                    onSelected: (_) {
-                      if (_tipoActividad != 'Reconexion') {
-                        setState(() => _tipoActividad = 'Reconexion');
-                        _cargarOrdenes();
-                      }
-                    },
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator(color: Color(0xFF0F6856)))

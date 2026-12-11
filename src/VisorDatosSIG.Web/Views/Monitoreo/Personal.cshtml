@@ -229,13 +229,15 @@
 @section Scripts {
 <script>
     const posicionesData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Posiciones));
+    const rutaVialData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.CoordenadasRutaVial));
     let mapMoni;
     let markerTecnicoGps;
     let polylineTrayectoria;
+    let layerArrowsMoni;
     let layerNodosParadas;
+    let moniAnimator = null;
     let currentIndex = 0;
     let isPlaying = false;
-    let playbackTimer = null;
     let playbackSpeedFactor = 1.0;
     let pauseSecondsAtStop = 3;
 
@@ -247,6 +249,37 @@
             sidebarEl.addEventListener('hidden.bs.collapse', () => mapMoni && mapMoni.invalidateSize());
         }
     });
+
+    function crearAnimatorMonitoreo() {
+        if (!window.GeoRouteUtils) return null;
+        const coords = (rutaVialData && rutaVialData.length > 1)
+            ? rutaVialData
+            : posicionesData.map(p => [p.Latitud, p.Longitud]);
+        if (coords.length < 2) return null;
+
+        const stopVerts = posicionesData.map(p => p.IndiceVerticeRuta || 0);
+        return GeoRouteUtils.createAnimator({
+            map: mapMoni,
+            coords: coords,
+            stopVertices: stopVerts,
+            color: '#0F6856',
+            markerColor: '#10B981',
+            speed: playbackSpeedFactor,
+            baseMetersPerSec: 95,
+            pauseMsAtStop: pauseSecondsAtStop * 450,
+            onStopReached: function (idx) {
+                currentIndex = idx;
+                actualizarDisplayEstado(idx, true);
+            },
+            onFinished: function () {
+                isPlaying = false;
+                document.getElementById('iconPlayPause').className = "bi bi-play-fill fs-5";
+                if (posicionesData.length > 0) {
+                    actualizarDisplayEstado(posicionesData.length - 1, true);
+                }
+            }
+        });
+    }
 
     function initMapaMonitoreo() {
         const startLat = posicionesData.length > 0 ? posicionesData[0].Latitud : -16.379710;
@@ -268,14 +301,22 @@
             return;
         }
 
-        // 1. Trazar la polilínea azul de toda la trayectoria
-        const coordsLine = posicionesData.map(p => [p.Latitud, p.Longitud]);
+        // 1. Trazar guía de trayectoria vial (siguiendo dbo.Vias) + flechas direccionales
+        const coordsLine = (rutaVialData && rutaVialData.length > 1)
+            ? rutaVialData
+            : posicionesData.map(p => [p.Latitud, p.Longitud]);
+
         polylineTrayectoria = L.polyline(coordsLine, {
             color: '#2563EB',
-            weight: 4.5,
-            opacity: 0.85,
+            weight: 4,
+            opacity: 0.35,
             lineJoin: 'round'
         }).addTo(mapMoni);
+
+        layerArrowsMoni = L.featureGroup().addTo(mapMoni);
+        if (window.GeoRouteUtils && coordsLine.length > 1) {
+            GeoRouteUtils.addDirectionArrows(layerArrowsMoni, coordsLine, '#1D4ED8');
+        }
 
         if (coordsLine.length > 1) {
             mapMoni.fitBounds(polylineTrayectoria.getBounds(), { padding: [50, 50] });
@@ -297,49 +338,41 @@
             }
         });
 
-        // 3. Marcador circular verde animado que representa la posición del técnico
-        const iconGreenMoving = L.divIcon({
-            className: 'marker-tecnico-moving',
-            html: `<div style="position: relative; width: 26px; height: 26px;">
-                     <div style="position: absolute; inset: -4px; border-radius: 50%; background: rgba(16, 185, 129, 0.35); animation: ping 1.2s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
-                     <div style="position: relative; width: 26px; height: 26px; border-radius: 50%; background: #10B981; border: 2.5px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; color: white;">
-                        <i class="bi bi-person-fill" style="font-size: 13px;"></i>
-                     </div>
-                   </div>`,
-            iconSize: [26, 26],
-            iconAnchor: [13, 13]
-        });
+        // 3. Animador fluido 60 FPS punto a punto sobre la red vial
+        moniAnimator = crearAnimatorMonitoreo();
+        if (!moniAnimator) {
+            const iconGreenMoving = L.divIcon({
+                className: 'marker-tecnico-moving',
+                html: `<div style="position: relative; width: 26px; height: 26px;"><div style="position: relative; width: 26px; height: 26px; border-radius: 50%; background: #10B981; border: 2.5px solid white;"></div></div>`,
+                iconSize: [26, 26],
+                iconAnchor: [13, 13]
+            });
+            markerTecnicoGps = L.marker([startLat, startLon], { icon: iconGreenMoving, zIndexOffset: 2000 }).addTo(mapMoni);
+        }
 
-        markerTecnicoGps = L.marker([startLat, startLon], { icon: iconGreenMoving, zIndexOffset: 2000 }).addTo(mapMoni);
-
-        // Inicializar display
-        actualizarDisplayEstado(0);
+        actualizarDisplayEstado(0, false);
     }
 
-    function actualizarDisplayEstado(idx) {
+    function actualizarDisplayEstado(idx, desdeAnimator) {
         if (!posicionesData || idx >= posicionesData.length) return;
         const p = posicionesData[idx];
 
-        // Mover marcador en mapa
-        markerTecnicoGps.setLatLng([p.Latitud, p.Longitud]);
+        if (!desdeAnimator && moniAnimator) {
+            moniAnimator.seekVertex(p.IndiceVerticeRuta || idx);
+        } else if (markerTecnicoGps) {
+            markerTecnicoGps.setLatLng([p.Latitud, p.Longitud]);
+        }
 
-        // Actualizar slider
         document.getElementById('sliderProgreso').value = idx;
         document.getElementById('lblPlaybackPaso').innerText = `${idx + 1} / ${posicionesData.length} posiciones`;
         document.getElementById('lblPlaybackTiempo').innerText = p.FechaHora.substring(11, 19);
 
-        // Actualizar indicador en vivo (derecha)
         const badge = document.getElementById('badgeEstadoEnVivo');
         badge.innerText = p.EstadoOperativo;
-        if (p.Velocidad === 0) {
-            badge.style.background = "#D97706"; // Ámbar en parada
-        } else {
-            badge.style.background = "#0F6856"; // Verde en marcha
-        }
+        badge.style.background = (p.Velocidad === 0) ? "#D97706" : "#0F6856";
 
         document.getElementById('lblVelocidadEnVivo').innerText = `Vel: ${p.Velocidad} km/h · Prec: ${p.Precision} m`;
 
-        // Resaltar tarjeta en el sidebar
         document.querySelectorAll('.telemetria-item').forEach(el => el.classList.remove('border-dark', 'bg-light'));
         const activeCard = document.getElementById(`item-pos-${idx}`);
         if (activeCard) {
@@ -358,17 +391,16 @@
 
     function iniciarPlayback() {
         if (!posicionesData || posicionesData.length === 0) return;
-        if (currentIndex >= posicionesData.length - 1) {
-            currentIndex = 0;
-        }
         isPlaying = true;
         document.getElementById('iconPlayPause').className = "bi bi-pause-fill fs-5";
-        avanzarPaso();
+        if (moniAnimator) {
+            moniAnimator.play();
+        }
     }
 
     function pausarPlayback() {
         isPlaying = false;
-        if (playbackTimer) clearTimeout(playbackTimer);
+        if (moniAnimator) moniAnimator.pause();
         document.getElementById('iconPlayPause').className = "bi bi-play-fill fs-5";
     }
 
@@ -376,47 +408,32 @@
         if (!posicionesData || posicionesData.length === 0) return;
         pausarPlayback();
         currentIndex = 0;
-        actualizarDisplayEstado(0);
+        actualizarDisplayEstado(0, false);
         mapMoni.panTo([posicionesData[0].Latitud, posicionesData[0].Longitud]);
-    }
-
-    function avanzarPaso() {
-        if (!isPlaying) return;
-
-        actualizarDisplayEstado(currentIndex);
-
-        if (currentIndex >= posicionesData.length - 1) {
-            pausarPlayback();
-            return;
+        if (moniAnimator) {
+            isPlaying = true;
+            document.getElementById('iconPlayPause').className = "bi bi-pause-fill fs-5";
+            moniAnimator.replay();
         }
-
-        const curPos = posicionesData[currentIndex];
-        currentIndex++;
-
-        // Si la posición actual es parada (Velocidad = 0), respetar el tiempo de pausa configurado
-        let delayMs = 1200 / playbackSpeedFactor;
-        if (curPos.Velocidad === 0) {
-            delayMs = (pauseSecondsAtStop * 1000) / playbackSpeedFactor;
-        }
-
-        playbackTimer = setTimeout(avanzarPaso, delayMs);
     }
 
     function onSliderChange(val) {
+        pausarPlayback();
         currentIndex = parseInt(val);
-        actualizarDisplayEstado(currentIndex);
+        actualizarDisplayEstado(currentIndex, false);
     }
 
     function saltarAPosicion(idx) {
         pausarPlayback();
         currentIndex = idx;
-        actualizarDisplayEstado(currentIndex);
+        actualizarDisplayEstado(currentIndex, false);
         const p = posicionesData[idx];
         mapMoni.panTo([p.Latitud, p.Longitud]);
     }
 
     function cambiarVelocidadPlayback(val) {
         playbackSpeedFactor = parseFloat(val);
+        if (moniAnimator) moniAnimator.setSpeed(playbackSpeedFactor);
     }
 
     function cambiarPausaParada(val) {

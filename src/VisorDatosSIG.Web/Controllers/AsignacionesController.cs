@@ -4,7 +4,7 @@ using VisorDatosSIG.Application.Interfaces;
 
 namespace VisorDatosSIG.Web.Controllers;
 
-[Authorize]
+[Authorize(Roles = "Administrador,Operador")]
 public class AsignacionesController : Controller
 {
     private readonly IDijkstraRoutingService _routingService;
