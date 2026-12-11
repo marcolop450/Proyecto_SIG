@@ -19,7 +19,8 @@ public class AsignacionesController : Controller
     [Route("AsigCortes.aspx")]
     public async Task<IActionResult> Cortes()
     {
-        ViewBag.Tecnicos = await _routingService.ObtenerTecnicosActivosAsync();
+        var cortadores = await _routingService.ObtenerTecnicosPorRolAsync("Cortador");
+        ViewBag.Tecnicos = cortadores.Count > 0 ? cortadores : new List<string> { "Pedro" };
         return View();
     }
 
@@ -28,7 +29,8 @@ public class AsignacionesController : Controller
     [Route("AsigReconexion.aspx")]
     public async Task<IActionResult> Reconexiones()
     {
-        ViewBag.Tecnicos = await _routingService.ObtenerTecnicosActivosAsync();
+        var reconectadores = await _routingService.ObtenerTecnicosPorRolAsync("Reconexion", "Lecturador");
+        ViewBag.Tecnicos = reconectadores.Count > 0 ? reconectadores : new List<string> { "Juan" };
         return View();
     }
 

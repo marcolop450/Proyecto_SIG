@@ -21,15 +21,18 @@ public class EjecucionController : Controller
     public async Task<IActionResult> Cortes(string? usuario = null)
     {
         bool esPlanificador = User.IsInRole("Administrador") || User.IsInRole("Operador");
+        var tecnicos = esPlanificador
+            ? await _routingService.ObtenerTecnicosPorRolAsync("Cortador")
+            : new List<string>();
+        if (esPlanificador && tecnicos.Count == 0) tecnicos.Add("Pedro");
+
         string targetUser = esPlanificador
-            ? (!string.IsNullOrWhiteSpace(usuario) ? usuario : "Pedro")
+            ? (!string.IsNullOrWhiteSpace(usuario) && tecnicos.Contains(usuario) ? usuario : tecnicos[0])
             : (User.Identity?.Name ?? "Pedro");
 
         ViewBag.EsPlanificador = esPlanificador;
         ViewBag.Usuario = targetUser;
-        ViewBag.Tecnicos = esPlanificador
-            ? await _routingService.ObtenerTecnicosActivosAsync()
-            : new List<string> { targetUser };
+        ViewBag.Tecnicos = esPlanificador ? tecnicos : new List<string> { targetUser };
 
         var pendientes = await _routingService.ObtenerAsignacionesPendientesAsync(targetUser, "Corte");
         return View(pendientes);
@@ -42,15 +45,18 @@ public class EjecucionController : Controller
     public async Task<IActionResult> Reconexiones(string? usuario = null)
     {
         bool esPlanificador = User.IsInRole("Administrador") || User.IsInRole("Operador");
+        var tecnicos = esPlanificador
+            ? await _routingService.ObtenerTecnicosPorRolAsync("Reconexion", "Lecturador")
+            : new List<string>();
+        if (esPlanificador && tecnicos.Count == 0) tecnicos.Add("Juan");
+
         string targetUser = esPlanificador
-            ? (!string.IsNullOrWhiteSpace(usuario) ? usuario : "Juan")
+            ? (!string.IsNullOrWhiteSpace(usuario) && tecnicos.Contains(usuario) ? usuario : tecnicos[0])
             : (User.Identity?.Name ?? "Juan");
 
         ViewBag.EsPlanificador = esPlanificador;
         ViewBag.Usuario = targetUser;
-        ViewBag.Tecnicos = esPlanificador
-            ? await _routingService.ObtenerTecnicosActivosAsync()
-            : new List<string> { targetUser };
+        ViewBag.Tecnicos = esPlanificador ? tecnicos : new List<string> { targetUser };
 
         var pendientes = await _routingService.ObtenerAsignacionesPendientesAsync(targetUser, "Reconexion");
         return View(pendientes);

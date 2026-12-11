@@ -470,8 +470,8 @@ body {
    Layout Pantalla Completa del Mapa con Sidebar Integrado
    ========================================================== */
 .map-full-viewport {
-  height: calc(100vh - 58px);
-  width: 100vw;
+  height: calc(100vh - 65px);
+  width: 100%;
   overflow: hidden;
   display: flex;
 }
@@ -485,13 +485,15 @@ body {
   border-right: 1px solid #E2E8F0;
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
   overflow-y: auto;
   z-index: 1000;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.04);
 }
 
 #mapContainerFull {
-  flex-grow: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   height: 100%;
   position: relative;
   background-color: #E5E7EB;

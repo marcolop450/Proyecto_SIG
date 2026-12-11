@@ -33,4 +33,5 @@ public interface IDijkstraRoutingService
     Task<bool> EjecutarOrdenEnCampoAsync(RegistrarEjecucionOrdenDto dto);
     Task<DashboardGeneralKpisDto> ObtenerDashboardGeneralKpisAsync();
     Task<List<string>> ObtenerTecnicosActivosAsync();
+    Task<List<string>> ObtenerTecnicosPorRolAsync(params string[] roles);
 }

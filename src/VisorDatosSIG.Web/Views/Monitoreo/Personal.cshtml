@@ -1,7 +1,8 @@
 @model VisorDatosSIG.Application.DTOs.MonitoreoRecorridoDto
 @{
     ViewData["Title"] = "Monitoreo de Personal";
-    var trabajadores = ViewBag.Trabajadores as List<string> ?? new List<string> { "Pedro", "Juan", "operador", "admin", "Todos" };
+    var trabajadores = ViewBag.Trabajadores as List<string> ?? new List<string> { "Pedro", "Todos" };
+    bool esPlanificador = (ViewBag.EsPlanificador as bool?) == true;
     string fechaSel = ViewBag.Fecha as string ?? "2026-09-26";
     string trabajadorSel = ViewBag.Trabajador as string ?? "Pedro";
     string actividadSel = ViewBag.Actividad as string ?? "Corte";
@@ -48,33 +49,47 @@
                 <input type="date" id="filtroFecha" name="fecha" value="@fechaSel" class="form-control form-control-sm" style="width: 140px; border-color: #CBD5E1;" />
             </div>
 
-            <!-- Filtro Trabajador -->
-            <div class="d-flex align-items-center gap-1">
-                <label for="filtroTrabajador" class="small text-muted fw-semibold">Trabajador:</label>
-                <select id="filtroTrabajador" name="trabajador" class="form-select form-select-sm" style="width: 150px; border-color: #CBD5E1;">
-                    @foreach (var t in trabajadores)
-                    {
-                        if (t == trabajadorSel)
+            @if (esPlanificador)
+            {
+                <!-- Filtro Trabajador -->
+                <div class="d-flex align-items-center gap-1">
+                    <label for="filtroTrabajador" class="small text-muted fw-semibold">Trabajador:</label>
+                    <select id="filtroTrabajador" name="trabajador" class="form-select form-select-sm" style="width: 150px; border-color: #CBD5E1;">
+                        @foreach (var t in trabajadores)
                         {
-                            <option value="@t" selected>@t</option>
+                            if (t == trabajadorSel)
+                            {
+                                <option value="@t" selected>@t</option>
+                            }
+                            else
+                            {
+                                <option value="@t">@t</option>
+                            }
                         }
-                        else
-                        {
-                            <option value="@t">@t</option>
-                        }
-                    }
-                </select>
-            </div>
+                    </select>
+                </div>
 
-            <!-- Filtro Actividad -->
-            <div class="d-flex align-items-center gap-1">
-                <label for="filtroActividad" class="small text-muted fw-semibold">Actividad:</label>
-                <select id="filtroActividad" name="actividad" class="form-select form-select-sm" style="width: 130px; border-color: #CBD5E1;">
-                    <option value="Todas" selected="@(actividadSel == "Todas")">Todas</option>
-                    <option value="Corte" selected="@(actividadSel == "Corte")">Corte</option>
-                    <option value="Reconexión" selected="@(actividadSel == "Reconexión")">Reconexión</option>
-                </select>
-            </div>
+                <!-- Filtro Actividad -->
+                <div class="d-flex align-items-center gap-1">
+                    <label for="filtroActividad" class="small text-muted fw-semibold">Actividad:</label>
+                    <select id="filtroActividad" name="actividad" class="form-select form-select-sm" style="width: 130px; border-color: #CBD5E1;" onchange="this.form.submit()">
+                        <option value="Todas" selected="@(actividadSel == "Todas")">Todas</option>
+                        <option value="Corte" selected="@(actividadSel == "Corte")">Corte</option>
+                        <option value="Reconexión" selected="@(actividadSel == "Reconexión")">Reconexión</option>
+                    </select>
+                </div>
+            }
+            else
+            {
+                <input type="hidden" name="trabajador" value="@trabajadorSel" />
+                <input type="hidden" name="actividad" value="@actividadSel" />
+                <span class="badge px-2 py-2 fw-semibold" style="background: #E6F4F1; color: #0F6856; border: 1px solid #B8E2D8;">
+                    Trabajador: @trabajadorSel
+                </span>
+                <span class="badge px-2 py-2 fw-semibold" style="background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1;">
+                    Actividad: @actividadSel
+                </span>
+            }
 
             <button type="submit" class="btn btn-sm btn-primary d-flex align-items-center gap-1" style="background-color: #0F6856; border-color: #0F6856;">
                 <i class="bi bi-arrow-clockwise"></i> Actualizar

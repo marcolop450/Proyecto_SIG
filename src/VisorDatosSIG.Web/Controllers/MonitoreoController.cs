@@ -22,27 +22,49 @@ public class MonitoreoController : Controller
     public async Task<IActionResult> Personal(string? fecha = "2026-09-26", string? trabajador = null, string? actividad = "Corte")
     {
         bool esPlanificador = User.IsInRole("Administrador") || User.IsInRole("Operador");
-        string targetTrabajador = esPlanificador
-            ? (!string.IsNullOrWhiteSpace(trabajador) ? trabajador : "Pedro")
-            : (User.Identity?.Name ?? "Pedro");
+        string targetActividad;
+        string targetTrabajador;
+
+        if (!esPlanificador)
+        {
+            targetTrabajador = User.Identity?.Name ?? "Pedro";
+            targetActividad = User.IsInRole("Cortador") ? "Corte" : "Reconexión";
+            ViewBag.Trabajadores = new List<string> { targetTrabajador };
+        }
+        else
+        {
+            targetActividad = !string.IsNullOrWhiteSpace(actividad) ? actividad : "Corte";
+            bool esCorte = targetActividad.Equals("Corte", StringComparison.OrdinalIgnoreCase);
+            bool esReconexion = targetActividad.StartsWith("Recon", StringComparison.OrdinalIgnoreCase);
+
+            List<string> tecnicos = esCorte
+                ? await _routingService.ObtenerTecnicosPorRolAsync("Cortador")
+                : (esReconexion
+                    ? await _routingService.ObtenerTecnicosPorRolAsync("Reconexion", "Lecturador")
+                    : await _routingService.ObtenerTecnicosPorRolAsync("Cortador", "Reconexion", "Lecturador"));
+
+            if (tecnicos.Count == 0)
+            {
+                tecnicos.Add(esReconexion ? "Juan" : "Pedro");
+            }
+            if (!tecnicos.Contains("Todos"))
+            {
+                tecnicos.Add("Todos");
+            }
+
+            targetTrabajador = (!string.IsNullOrWhiteSpace(trabajador) && tecnicos.Contains(trabajador))
+                ? trabajador
+                : tecnicos[0];
+
+            ViewBag.Trabajadores = tecnicos;
+        }
 
         ViewBag.EsPlanificador = esPlanificador;
         ViewBag.Fecha = fecha ?? "2026-09-26";
         ViewBag.Trabajador = targetTrabajador;
-        ViewBag.Actividad = actividad ?? "Corte";
+        ViewBag.Actividad = targetActividad;
 
-        if (esPlanificador)
-        {
-            var tecnicos = await _routingService.ObtenerTecnicosActivosAsync();
-            if (!tecnicos.Contains("Todos")) tecnicos.Add("Todos");
-            ViewBag.Trabajadores = tecnicos;
-        }
-        else
-        {
-            ViewBag.Trabajadores = new List<string> { targetTrabajador };
-        }
-
-        var monitoreo = await _routingService.ObtenerMonitoreoPersonalAsync(fecha, targetTrabajador, actividad);
+        var monitoreo = await _routingService.ObtenerMonitoreoPersonalAsync(fecha, targetTrabajador, targetActividad);
         return View(monitoreo);
     }
 }

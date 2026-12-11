@@ -50,7 +50,8 @@ public class DijkstraRoutingService : IDijkstraRoutingService
                             ELSE 0 END AS Sentido,
                        Geom.STAsText() AS Wkt
                 FROM dbo.Vias
-                WHERE Geom IS NOT NULL;";
+                WHERE Geom IS NOT NULL
+                  AND (TipoVia IS NULL OR LOWER(LTRIM(RTRIM(TipoVia))) NOT IN ('path', 'footway', 'track', 'raceway', 'steps', 'pedestrian', 'cycleway'));";
             var rows = conn.Query<dynamic>(sql);
 
             _adjacency.Clear();
@@ -935,7 +936,28 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             ORDER BY u.Login;";
 
         var list = (await conn.QueryAsync<string>(sql)).ToList();
-        return list.Count > 0 ? list : new List<string> { "Pedro", "Juan", "operador", "admin" };
+        return list.Count > 0 ? list : new List<string> { "Pedro", "Juan" };
+    }
+
+    public async Task<List<string>> ObtenerTecnicosPorRolAsync(params string[] roles)
+    {
+        if (roles == null || roles.Length == 0)
+            return new List<string>();
+
+        using var conn = new SqlConnection(_connectionString);
+        await conn.OpenAsync();
+
+        const string sql = @"
+            SELECT DISTINCT u.Login
+            FROM dbo.Usuarios u
+            INNER JOIN dbo.UsuariosRoles ur ON ur.IdUsuario = u.IdUsuario
+            INNER JOIN dbo.Roles r ON r.IdRol = ur.IdRol
+            WHERE u.Activo = 1
+              AND r.NombreRol IN @Roles
+            ORDER BY u.Login;";
+
+        var list = (await conn.QueryAsync<string>(sql, new { Roles = roles })).ToList();
+        return list;
     }
 
     public async Task<DashboardGeneralKpisDto> ObtenerDashboardGeneralKpisAsync()

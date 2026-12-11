@@ -11,7 +11,7 @@
     }
 </style>
 
-<div class="d-flex w-100 h-100 position-relative" style="overflow: hidden;">
+<div class="map-full-viewport position-relative">
     <!-- Panel Lateral Izquierdo de Filtros, Capas y Resultados (Estilo Oficial) -->
     <aside id="mapSidebar">
         <!-- Sección 1: Filtros de Búsqueda -->
@@ -911,27 +911,37 @@
             estadosSeleccionados.push(parseInt(c.value));
         });
 
-        let filtrados = rawCodigosFijos.filter(item => {
-            let ok = true;
-            // Filtro por estado del suministro
+        const baseFiltrados = rawCodigosFijos.filter(item => {
             const itemEstado = parseInt(item.estado) || 1;
             if (!estadosSeleccionados.includes(itemEstado)) {
-                ok = false;
+                return false;
             }
-            if (mza && !String(item.mza || '').toLowerCase().includes(mza)) ok = false;
-            if (lote && !String(item.lote || '').toLowerCase().includes(lote)) ok = false;
-            if (texto) {
-                const matchCod = String(item.codFijo || '').toLowerCase().includes(texto);
-                const matchId = String(item.idCodigo || '').toLowerCase().includes(texto);
-                const matchNom = String(item.nombre || '').toLowerCase().includes(texto);
-                const matchSIG = String(item.codSIG || '').toLowerCase().includes(texto);
-                const matchUV = String(item.uv || '').toLowerCase().includes(texto);
-                const matchMza = String(item.mza || '').toLowerCase().includes(texto);
-                const matchLote = String(item.lote || '').toLowerCase().includes(texto);
-                if (!matchCod && !matchId && !matchNom && !matchSIG && !matchUV && !matchMza && !matchLote) ok = false;
-            }
-            return ok;
+            if (mza && !String(item.mza || '').toLowerCase().includes(mza)) return false;
+            if (lote && !String(item.lote || '').toLowerCase().includes(lote)) return false;
+            return true;
         });
+
+        let filtrados = baseFiltrados;
+        if (texto) {
+            const esNumerico = /^\d+$/.test(texto);
+            const exactos = esNumerico
+                ? baseFiltrados.filter(item => String(item.codFijo || '').trim().toLowerCase() === texto)
+                : [];
+
+            if (exactos.length > 0) {
+                filtrados = exactos;
+            } else {
+                filtrados = baseFiltrados.filter(item => {
+                    const matchCod = String(item.codFijo || '').toLowerCase().includes(texto);
+                    const matchNom = String(item.nombre || '').toLowerCase().includes(texto);
+                    const matchSIG = String(item.codSIG || '').toLowerCase().includes(texto);
+                    const matchUV = String(item.uv || '').toLowerCase().includes(texto);
+                    const matchMza = String(item.mza || '').toLowerCase().includes(texto);
+                    const matchLote = String(item.lote || '').toLowerCase().includes(texto);
+                    return matchCod || matchNom || matchSIG || matchUV || matchMza || matchLote;
+                });
+            }
+        }
 
         filtrados.sort((a, b) => (parseInt(a.codFijo) || 999999) - (parseInt(b.codFijo) || 999999));
 
