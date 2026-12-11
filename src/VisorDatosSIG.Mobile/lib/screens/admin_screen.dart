@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import '../services/api_service.dart';
 
 class AdminScreen extends StatefulWidget {
@@ -35,31 +34,20 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
   Future<void> _cargarDatos() async {
     setState(() => _loading = true);
     try {
-      final headers = <String, String>{};
-      if (ApiService.sessionCookie != null) {
-        headers['Cookie'] = ApiService.sessionCookie!;
-      }
-
       // 1. Usuarios
-      final resUsers = await http
-          .get(Uri.parse('${ApiService.baseUrl}/api/admin/usuarios'), headers: headers)
-          .timeout(const Duration(seconds: 4));
+      final resUsers = await ApiService.getWithSession('/api/admin/usuarios');
       if (resUsers.statusCode == 200) {
         _usuarios = jsonDecode(resUsers.body) as List<dynamic>;
       }
 
       // 2. Roles
-      final resRoles = await http
-          .get(Uri.parse('${ApiService.baseUrl}/api/admin/roles'), headers: headers)
-          .timeout(const Duration(seconds: 4));
+      final resRoles = await ApiService.getWithSession('/api/admin/roles');
       if (resRoles.statusCode == 200) {
         _roles = jsonDecode(resRoles.body) as List<dynamic>;
       }
 
       // 3. Bitácora
-      final resBit = await http
-          .get(Uri.parse('${ApiService.baseUrl}/api/admin/bitacora'), headers: headers)
-          .timeout(const Duration(seconds: 4));
+      final resBit = await ApiService.getWithSession('/api/admin/bitacora');
       if (resBit.statusCode == 200) {
         _bitacora = jsonDecode(resBit.body) as List<dynamic>;
       }

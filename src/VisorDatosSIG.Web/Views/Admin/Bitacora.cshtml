@@ -208,7 +208,7 @@
     function copiarBitacora() {
         let raw = document.getElementById('txtRawLog').value;
         navigator.clipboard.writeText(raw).then(() => {
-            alert('Registro de bitácora copiado al portapapeles.');
+            GeoModal.show('Registro de bitácora copiado al portapapeles.', "Bitácora Copiada", "success");
         });
     }
 </script>

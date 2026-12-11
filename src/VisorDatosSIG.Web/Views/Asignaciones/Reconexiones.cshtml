@@ -257,7 +257,7 @@
             btn.innerHTML = '<i class="bi bi-diagram-3-fill"></i> Calcular ruta óptima';
 
             if (!data || !data.puntos || data.puntos.length === 0) {
-                alert("No se encontraron puntos cortados para calcular la reconexión.");
+                GeoModal.show("No se encontraron puntos cortados para calcular la reconexión.", "Sin resultados", "warning");
                 return;
             }
 
@@ -275,7 +275,7 @@
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-diagram-3-fill"></i> Calcular ruta óptima';
             console.error(err);
-            alert("Error calculando la ruta de reconexión.");
+            GeoModal.show("Error calculando la ruta de reconexión.", "Error de Ruteo", "danger");
         });
     }
 
@@ -429,8 +429,14 @@
         }
     }
 
-    function guardarAsignacionRecon() {
+    async function guardarAsignacionRecon() {
         if (!rutaCalculadaReconActual) return;
+
+        const confirmado = await GeoModal.confirm(
+            `¿Desea guardar la asignación de reconexión con ${rutaCalculadaReconActual.puntos.length} puntos para el técnico ${rutaCalculadaReconActual.usuarioTecnico}?`,
+            "Confirmar Asignación de Reconexión"
+        );
+        if (!confirmado) return;
 
         const btn = document.getElementById('btnGuardarAsignacionRecon');
         btn.disabled = true;
@@ -454,17 +460,21 @@
             btn.innerHTML = '<i class="bi bi-check2-circle"></i> Guardar asignación';
 
             if (res.success) {
-                alert(`Asignación de reconexión #${res.idAsignacion} guardada exitosamente.`);
+                GeoModal.show(
+                    `Asignación de reconexión #${res.idAsignacion} guardada exitosamente para el técnico ${rutaCalculadaReconActual.usuarioTecnico}.`,
+                    "Asignación Guardada",
+                    "success"
+                );
                 cambiarTecnicoRecon();
             } else {
-                alert("Error al persistir la asignación: " + (res.mensaje || "Error desconocido"));
+                GeoModal.show("Error al persistir la asignación: " + (res.mensaje || "Error desconocido"), "Error al Guardar", "danger");
             }
         })
         .catch(err => {
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-check2-circle"></i> Guardar asignación';
             console.error(err);
-            alert("Error de conexión al guardar la asignación.");
+            GeoModal.show("Error de conexión al guardar la asignación.", "Error de Red", "danger");
         });
     }
 </script>

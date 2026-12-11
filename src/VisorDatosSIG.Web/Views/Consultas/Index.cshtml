@@ -601,7 +601,7 @@
     // Exportación CSV
     function exportarCSV() {
         if (!datosActuales || datosActuales.length === 0) {
-            alert("No hay registros para exportar con los filtros actuales.");
+            GeoModal.show("No hay registros para exportar con los filtros actuales.", "Exportación CSV", "warning");
             return;
         }
 

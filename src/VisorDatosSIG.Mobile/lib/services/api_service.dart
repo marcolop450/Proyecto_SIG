@@ -1,11 +1,14 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
+import 'http_client_factory.dart';
 import '../models/inmueble.dart';
 import '../models/usuario_session.dart';
 import '../models/orden_trabajo.dart';
 
 class ApiService {
-  static String baseUrl = 'http://192.168.1.10:5000';
+  static String baseUrl = kIsWeb ? 'http://localhost:5000' : 'http://192.168.1.10:5000';
+  static final http.Client _client = createHttpClient();
   static String? sessionCookie;
   static UsuarioSession? currentUserSession;
 
@@ -28,17 +31,23 @@ class ApiService {
   }
 
   static Future<bool> login(String usuario, String password) async {
-    final urlsToTry = <String>[
-      baseUrl,
-      'http://192.168.1.10:5000',
-      'http://10.0.2.2:5000',
-      'http://127.0.0.1:5000',
-      'http://localhost:5000',
-    ];
+    final urlsToTry = kIsWeb
+        ? <String>[
+            'http://localhost:5000',
+            'http://127.0.0.1:5000',
+            baseUrl,
+          ]
+        : <String>[
+            baseUrl,
+            'http://192.168.1.10:5000',
+            'http://10.0.2.2:5000',
+            'http://127.0.0.1:5000',
+            'http://localhost:5000',
+          ];
 
     for (final url in urlsToTry.toSet()) {
       try {
-        final res = await http.post(
+        final res = await _client.post(
           Uri.parse('$url/api/login'),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({
@@ -76,6 +85,14 @@ class ApiService {
     return false;
   }
 
+  static Future<http.Response> getWithSession(String path) {
+    final headers = <String, String>{};
+    if (!kIsWeb && sessionCookie != null) {
+      headers['Cookie'] = sessionCookie!;
+    }
+    return _client.get(Uri.parse('$baseUrl$path'), headers: headers).timeout(const Duration(seconds: 6));
+  }
+
   static Future<List<Inmueble>> buscarInmuebles({
     String? texto,
     String? uv,
@@ -93,11 +110,11 @@ class ApiService {
 
       final uri = Uri.parse('$baseUrl/api/busqueda').replace(queryParameters: params);
       final headers = <String, String>{};
-      if (sessionCookie != null) {
+      if (!kIsWeb && sessionCookie != null) {
         headers['Cookie'] = sessionCookie!;
       }
 
-      final res = await http.get(uri, headers: headers).timeout(const Duration(seconds: 6));
+      final res = await _client.get(uri, headers: headers).timeout(const Duration(seconds: 6));
 
       if (res.statusCode == 200) {
         final List<dynamic> data = jsonDecode(res.body);
@@ -110,10 +127,10 @@ class ApiService {
   static Future<Map<String, dynamic>?> obtenerEstadisticas() async {
     try {
       final headers = <String, String>{};
-      if (sessionCookie != null) {
+      if (!kIsWeb && sessionCookie != null) {
         headers['Cookie'] = sessionCookie!;
       }
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$baseUrl/api/estadisticas'),
         headers: headers,
       ).timeout(const Duration(seconds: 4));
@@ -134,11 +151,11 @@ class ApiService {
       final headers = <String, String>{
         'Content-Type': 'application/json',
       };
-      if (sessionCookie != null) {
+      if (!kIsWeb && sessionCookie != null) {
         headers['Cookie'] = sessionCookie!;
       }
 
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$baseUrl/api/suministros/cambiar-estado'),
         headers: headers,
         body: jsonEncode({
@@ -160,12 +177,12 @@ class ApiService {
   }) async {
     final user = usuario ?? currentUserSession?.login ?? 'Pedro';
     final headers = <String, String>{};
-    if (sessionCookie != null) {
+    if (!kIsWeb && sessionCookie != null) {
       headers['Cookie'] = sessionCookie!;
     }
 
     try {
-      final res = await http
+      final res = await _client
           .get(
             Uri.parse(
               '$baseUrl/api/asignaciones/pendientes?usuario=${Uri.encodeComponent(user)}&tipo=${Uri.encodeComponent(tipoActividad)}',
@@ -197,10 +214,10 @@ class ApiService {
   }) async {
     try {
       final headers = <String, String>{'Content-Type': 'application/json'};
-      if (sessionCookie != null) {
+      if (!kIsWeb && sessionCookie != null) {
         headers['Cookie'] = sessionCookie!;
       }
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$baseUrl/api/monitoreo/posicion'),
         headers: headers,
         body: jsonEncode({
@@ -232,10 +249,10 @@ class ApiService {
   }) async {
     try {
       final headers = <String, String>{'Content-Type': 'application/json'};
-      if (sessionCookie != null) {
+      if (!kIsWeb && sessionCookie != null) {
         headers['Cookie'] = sessionCookie!;
       }
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$baseUrl/api/ordenes/ejecutar'),
         headers: headers,
         body: jsonEncode({

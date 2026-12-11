@@ -223,3 +223,82 @@
         };
     }
 };
+
+window.GeoModal = {
+    _open: function ({ title, message, type, confirmMode }) {
+        return new Promise((resolve) => {
+            const el = document.getElementById('geoGlobalModal');
+            if (!el || typeof bootstrap === 'undefined') {
+                resolve(true);
+                return;
+            }
+
+            const header = document.getElementById('geoModalHeader');
+            const titleEl = document.getElementById('geoModalTitle');
+            const bodyEl = document.getElementById('geoModalBody');
+            const cancelBtn = document.getElementById('geoModalCancelBtn');
+            const okBtn = document.getElementById('geoModalOkBtn');
+
+            const palette = {
+                success: { bg: '#0F6856', icon: 'bi-check-circle-fill' },
+                warning: { bg: '#D97706', icon: 'bi-exclamation-triangle-fill' },
+                danger: { bg: '#C62828', icon: 'bi-x-octagon-fill' },
+                confirm: { bg: '#0F6856', icon: 'bi-question-circle-fill' },
+                info: { bg: '#0F6856', icon: 'bi-info-circle-fill' }
+            };
+            const theme = palette[type] || palette.info;
+
+            header.style.backgroundColor = theme.bg;
+            okBtn.style.backgroundColor = theme.bg;
+            okBtn.innerText = confirmMode ? 'Confirmar' : 'Aceptar';
+            titleEl.innerHTML = `<i class="bi ${theme.icon}"></i> <span>${title}</span>`;
+            bodyEl.innerText = message || '';
+
+            if (confirmMode) {
+                cancelBtn.classList.remove('d-none');
+            } else {
+                cancelBtn.classList.add('d-none');
+            }
+
+            const modal = bootstrap.Modal.getOrCreateInstance(el);
+            let settled = false;
+
+            const cleanup = () => {
+                okBtn.removeEventListener('click', onOk);
+                cancelBtn.removeEventListener('click', onCancel);
+                el.removeEventListener('hidden.bs.modal', onHidden);
+            };
+            const onOk = () => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                modal.hide();
+                resolve(true);
+            };
+            const onCancel = () => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                modal.hide();
+                resolve(false);
+            };
+            const onHidden = () => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                resolve(false);
+            };
+
+            okBtn.addEventListener('click', onOk);
+            cancelBtn.addEventListener('click', onCancel);
+            el.addEventListener('hidden.bs.modal', onHidden);
+            modal.show();
+        });
+    },
+    show: function (message, title = 'Aviso del Sistema', type = 'info') {
+        return this._open({ title, message, type, confirmMode: false });
+    },
+    confirm: function (message, title = 'Confirmar Operación', type = 'confirm') {
+        return this._open({ title, message, type, confirmMode: true });
+    }
+};

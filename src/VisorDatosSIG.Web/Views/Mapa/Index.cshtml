@@ -767,9 +767,9 @@
 
         const coords = `${Number(currentSelectedItem.latitud).toFixed(6)}, ${Number(currentSelectedItem.longitud).toFixed(6)}`;
         navigator.clipboard.writeText(coords).then(() => {
-            alert(`Coordenadas copiadas al portapapeles:\n${coords}`);
+            GeoModal.show(`Coordenadas copiadas al portapapeles:\n${coords}`, "Coordenadas Copiadas", "success");
         }).catch(() => {
-            prompt("Copie las coordenadas:", coords);
+            GeoModal.show(coords, "Coordenadas del Predio", "info");
         });
     }
 
@@ -836,7 +836,7 @@
                     renderizarListaCards(rawCodigosFijos);
                 }
 
-                alert(`Estado actualizado correctamente a: ${data.descripcionEstado}`);
+                GeoModal.show(`Estado actualizado correctamente a: ${data.descripcionEstado}`, "Estado Actualizado", "success");
             } else {
                 alertError.innerText = data.mensaje || "Error al actualizar.";
                 alertError.style.display = "block";
