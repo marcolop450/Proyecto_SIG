@@ -34,4 +34,5 @@ public interface IDijkstraRoutingService
     Task<DashboardGeneralKpisDto> ObtenerDashboardGeneralKpisAsync();
     Task<List<string>> ObtenerTecnicosActivosAsync();
     Task<List<string>> ObtenerTecnicosPorRolAsync(params string[] roles);
+    Task<RutaCalculadaDto> ObtenerRutaVialPendienteAsync(string usuario, string tipoActividad);
 }

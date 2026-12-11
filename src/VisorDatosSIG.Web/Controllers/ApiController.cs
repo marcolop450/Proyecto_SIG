@@ -280,6 +280,14 @@ public class ApiController : ControllerBase
         return Ok(lista);
     }
 
+    [HttpGet("asignaciones/ruta-vial")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetRutaVialPendiente([FromQuery] string usuario, [FromQuery] string? tipo = "Corte")
+    {
+        var ruta = await _routingService.ObtenerRutaVialPendienteAsync(usuario, tipo ?? "Corte");
+        return Ok(ruta);
+    }
+
     [HttpGet("monitoreo/recorrido")]
     [AllowAnonymous]
     public async Task<IActionResult> GetMonitoreoRecorrido([FromQuery] string? fecha, [FromQuery] string? trabajador, [FromQuery] string? actividad)

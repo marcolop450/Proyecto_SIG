@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -20,10 +22,18 @@ class _MapScreenState extends State<MapScreen> {
   final MapController _mapController = MapController();
   List<Inmueble> _inmuebles = [];
   List<OrdenTrabajo> _miRuta = [];
-  bool _mostrarMiRuta = true;
+  List<LatLng> _rutaVialCoords = [];
+  List<double> _cumDistM = [];
+  double _totalDistM = 0;
   bool _loading = false;
   LatLng _center = const LatLng(-16.377, -60.963);
-  int _estadoSeleccionado = 0; // 0=Todos, 1=Normal, 2=Para Corte, 3=Cortado
+  int _estadoSeleccionado = 0; // 0=Todos, 1=Normal, 2=Para Corte, 3=Cortado, 4=Mi Ruta
+
+  Timer? _simTimer;
+  bool _simPlaying = false;
+  double _simDistM = 0;
+  double _simSpeedMult = 1.0;
+  int _gpsSyncTicks = 0;
 
   // Estilo de capa base (igual que la web: topo, esri, osm)
   String _capaBase = 'topo'; // Por defecto topográfico como en la web
@@ -42,14 +52,183 @@ class _MapScreenState extends State<MapScreen> {
     _cargarPuntos();
   }
 
+  @override
+  void dispose() {
+    _simTimer?.cancel();
+    super.dispose();
+  }
+
+  double _haversineM(LatLng a, LatLng b) {
+    const r = 6371000.0;
+    final dLat = (b.latitude - a.latitude) * math.pi / 180.0;
+    final dLon = (b.longitude - a.longitude) * math.pi / 180.0;
+    final s1 = math.sin(dLat / 2);
+    final s2 = math.sin(dLon / 2);
+    final x = s1 * s1 +
+        math.cos(a.latitude * math.pi / 180.0) *
+            math.cos(b.latitude * math.pi / 180.0) *
+            s2 *
+            s2;
+    return 2.0 * r * math.atan2(math.sqrt(x), math.sqrt(1.0 - x));
+  }
+
+  void _recalcularDistancias(List<LatLng> pts) {
+    _cumDistM = [0.0];
+    double acc = 0.0;
+    for (int i = 1; i < pts.length; i++) {
+      acc += _haversineM(pts[i - 1], pts[i]);
+      _cumDistM.add(acc);
+    }
+    _totalDistM = acc;
+  }
+
+  void _encuadrarRuta() {
+    final pts = _rutaVialCoords.isNotEmpty
+        ? _rutaVialCoords
+        : _miRuta.map((o) => LatLng(o.destinoLat, o.destinoLon)).toList();
+    if (pts.isEmpty) return;
+    if (pts.length == 1) {
+      _mapController.move(pts.first, 17.0);
+    } else {
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints(pts),
+          padding: const EdgeInsets.fromLTRB(36, 70, 36, 95),
+        ),
+      );
+    }
+  }
+
+  void _pausarSimulacion() {
+    _simTimer?.cancel();
+    _simTimer = null;
+    if (_simPlaying && mounted) {
+      setState(() => _simPlaying = false);
+    }
+  }
+
+  void _toggleSimulacion() {
+    if (_rutaVialCoords.length < 2 || _totalDistM <= 0) return;
+    if (_simPlaying) {
+      _pausarSimulacion();
+      return;
+    }
+
+    if (_simDistM >= _totalDistM) {
+      _simDistM = 0;
+    }
+
+    final baseSpeedMps = math.max(18.0, _totalDistM / 25.0);
+    setState(() => _simPlaying = true);
+    _gpsSyncTicks = 48; // Enviar primer ping casi inmediato
+
+    _simTimer?.cancel();
+    _simTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
+      if (!mounted) {
+        _simTimer?.cancel();
+        return;
+      }
+      final stepM = baseSpeedMps * _simSpeedMult * 0.05;
+      final nextDist = _simDistM + stepM;
+      if (nextDist >= _totalDistM) {
+        setState(() {
+          _simDistM = _totalDistM;
+          _simPlaying = false;
+        });
+        _simTimer?.cancel();
+        _simTimer = null;
+        _enviarGpsSimulado(1.0);
+      } else {
+        setState(() {
+          _simDistM = nextDist;
+        });
+        _gpsSyncTicks++;
+        if (_gpsSyncTicks >= 50) {
+          _gpsSyncTicks = 0;
+          _enviarGpsSimulado(_simDistM / _totalDistM);
+        }
+      }
+    });
+  }
+
+  void _reiniciarSimulacion() {
+    _pausarSimulacion();
+    setState(() => _simDistM = 0);
+  }
+
+  void _ciclarVelocidad() {
+    setState(() {
+      if (_simSpeedMult < 1.5) {
+        _simSpeedMult = 2.0;
+      } else if (_simSpeedMult < 3.0) {
+        _simSpeedMult = 4.0;
+      } else {
+        _simSpeedMult = 1.0;
+      }
+    });
+  }
+
+  ({LatLng pos, List<LatLng> trail}) _estadoSimulacionActual() {
+    if (_rutaVialCoords.isEmpty) {
+      return (pos: _center, trail: const []);
+    }
+    if (_rutaVialCoords.length == 1 || _simDistM <= 0 || _cumDistM.length != _rutaVialCoords.length) {
+      return (pos: _rutaVialCoords.first, trail: [_rutaVialCoords.first]);
+    }
+    if (_simDistM >= _totalDistM) {
+      return (pos: _rutaVialCoords.last, trail: List<LatLng>.from(_rutaVialCoords));
+    }
+
+    final trail = <LatLng>[_rutaVialCoords.first];
+    LatLng current = _rutaVialCoords.first;
+    for (int i = 1; i < _rutaVialCoords.length; i++) {
+      final dPrev = _cumDistM[i - 1];
+      final dCur = _cumDistM[i];
+      if (_simDistM >= dCur) {
+        trail.add(_rutaVialCoords[i]);
+        current = _rutaVialCoords[i];
+      } else {
+        final segLen = math.max(0.001, dCur - dPrev);
+        final ratio = (_simDistM - dPrev) / segLen;
+        final a = _rutaVialCoords[i - 1];
+        final b = _rutaVialCoords[i];
+        current = LatLng(
+          a.latitude + (b.latitude - a.latitude) * ratio,
+          a.longitude + (b.longitude - a.longitude) * ratio,
+        );
+        trail.add(current);
+        break;
+      }
+    }
+    return (pos: current, trail: trail);
+  }
+
+  void _enviarGpsSimulado(double ratio) {
+    final user = ApiService.currentUserSession?.login;
+    if (user == null || user.isEmpty) return;
+    final state = _estadoSimulacionActual();
+    final pct = (ratio.clamp(0.0, 1.0) * 100).round();
+    ApiService.enviarTelemetriaGps(
+      usuario: user,
+      lat: state.pos.latitude,
+      lon: state.pos.longitude,
+      velocidad: 20.0 * _simSpeedMult,
+      rumbo: 0,
+      precision: 4.0,
+      estado: 'Recorrido simulado ($pct%)',
+    );
+  }
+
   Future<void> _cargarPuntos() async {
+    _pausarSimulacion();
     setState(() => _loading = true);
     final items = await ApiService.buscarInmuebles(tipoPredio: 'CON_SUMINISTRO');
     if (!mounted) return;
 
-    final List<Inmueble> puntos = items.where((i) => i.latitud != null && i.longitud != null).take(1500).toList();
+    final List<Inmueble> puntos = items.where((i) => i.latitud != null && i.longitud != null).take(300).toList();
 
     List<OrdenTrabajo> rutaAsignada = [];
+    List<LatLng> rutaVialPts = [];
     final bool esTecnicoORuta = ApiService.isCortador ||
         ApiService.isReconectador ||
         ApiService.isOperador ||
@@ -57,11 +236,15 @@ class _MapScreenState extends State<MapScreen> {
     if (esTecnicoORuta) {
       try {
         final tipo = (ApiService.isReconectador && !ApiService.isCortador) ? 'Reconexion' : 'Corte';
-        rutaAsignada = await ApiService.obtenerCortesPendientes(tipoActividad: tipo);
+        final rutaRes = await ApiService.obtenerRutaVialPendiente(tipoActividad: tipo);
+        rutaAsignada = rutaRes.ordenes;
+        rutaVialPts = rutaRes.rutaVial
+            .map((c) => LatLng(c[0], c[1]))
+            .toList();
       } catch (_) {}
     }
 
-    // Asegurar que el predio seleccionado siempre esté en la lista, incluso si es baldío o no estaba en los primeros 1500
+    // Asegurar que el predio seleccionado siempre esté en la lista, incluso si es baldío o no estaba en los primeros 300
     if (_selectedItem != null && _selectedItem!.latitud != null && _selectedItem!.longitud != null) {
       final exists = puntos.any((p) =>
           (p.codFijo != null && p.codFijo == _selectedItem!.codFijo) ||
@@ -73,9 +256,19 @@ class _MapScreenState extends State<MapScreen> {
 
     if (!mounted) return;
 
+    _recalcularDistancias(rutaVialPts);
+    final bool autoMiRuta = widget.targetLocation == null &&
+        rutaAsignada.isNotEmpty &&
+        (ApiService.isCortador || ApiService.isReconectador);
+
     setState(() {
       _inmuebles = puntos;
       _miRuta = rutaAsignada;
+      _rutaVialCoords = rutaVialPts;
+      _simDistM = 0;
+      if (autoMiRuta) {
+        _estadoSeleccionado = 4;
+      }
       _loading = false;
     });
 
@@ -83,6 +276,8 @@ class _MapScreenState extends State<MapScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _mapController.move(widget.targetLocation!, 17.5);
       });
+    } else if (_estadoSeleccionado == 4 && _miRuta.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _encuadrarRuta());
     }
   }
 
@@ -446,7 +641,10 @@ class _MapScreenState extends State<MapScreen> {
   Widget _buildFiltroChip(String label, int estado, Color color) {
     final active = _estadoSeleccionado == estado;
     return GestureDetector(
-      onTap: () => setState(() => _estadoSeleccionado = estado),
+      onTap: () {
+        if (estado != 4) _pausarSimulacion();
+        setState(() => _estadoSeleccionado = estado);
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
@@ -475,7 +673,7 @@ class _MapScreenState extends State<MapScreen> {
     final target = _selectedItem;
     final bool hasTarget = target != null && target.latitud != null && target.longitud != null;
 
-    if (_mostrarPuntosSuministro) {
+    if (_mostrarPuntosSuministro && _estadoSeleccionado != 4) {
       if (!_soloSeleccionado) {
         // Mostrar puntos generales
         for (final item in _inmuebles) {
@@ -516,16 +714,16 @@ class _MapScreenState extends State<MapScreen> {
       }
     }
 
-    // PUNTOS DE RUTA ASIGNADA NUMERADOS (#1, #2, ...)
-    final List<LatLng> routePoints = [];
+    // PUNTOS DE RUTA ASIGNADA NUMERADOS (#1, #2, ...) SOLO EN MODO "MI RUTA"
     final Color routeColor = (ApiService.isReconectador && !ApiService.isCortador)
         ? const Color(0xFF7C3AED)
         : const Color(0xFF1D4ED8);
+    final bool verMiRuta = _estadoSeleccionado == 4 && _miRuta.isNotEmpty;
+    final simState = _estadoSimulacionActual();
 
-    if (_mostrarMiRuta && _miRuta.isNotEmpty) {
+    if (verMiRuta) {
       for (final orden in _miRuta) {
         final pt = LatLng(orden.destinoLat, orden.destinoLon);
-        routePoints.add(pt);
         markers.add(
           Marker(
             point: pt,
@@ -551,6 +749,24 @@ class _MapScreenState extends State<MapScreen> {
                   '${orden.ordenSecuencia}',
                   style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                 ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      if (_rutaVialCoords.length >= 2) {
+        markers.add(
+          Marker(
+            point: simState.pos,
+            width: 24,
+            height: 24,
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF10B981),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 6)],
               ),
             ),
           ),
@@ -672,14 +888,20 @@ class _MapScreenState extends State<MapScreen> {
                 userAgentPackageName: 'com.uagrm.visordatossig',
                 maxZoom: _capaBase == 'topo' ? 17 : 19,
               ),
-              if (routePoints.length >= 2)
+              if (verMiRuta && _rutaVialCoords.length >= 2)
                 PolylineLayer(
                   polylines: [
                     Polyline(
-                      points: routePoints,
-                      color: routeColor.withValues(alpha: 0.85),
-                      strokeWidth: 4.0,
+                      points: _rutaVialCoords,
+                      color: routeColor.withValues(alpha: 0.78),
+                      strokeWidth: 4.5,
                     ),
+                    if (simState.trail.length >= 2)
+                      Polyline(
+                        points: simState.trail,
+                        color: const Color(0xFF10B981),
+                        strokeWidth: 5.5,
+                      ),
                   ],
                 ),
               MarkerLayer(markers: markers),
@@ -740,26 +962,15 @@ class _MapScreenState extends State<MapScreen> {
                     const SizedBox(width: 6),
                     GestureDetector(
                       onTap: () {
-                        setState(() => _mostrarMiRuta = !_mostrarMiRuta);
-                        if (_mostrarMiRuta && routePoints.isNotEmpty) {
-                          if (routePoints.length == 1) {
-                            _mapController.move(routePoints.first, 17.0);
-                          } else {
-                            _mapController.fitCamera(
-                              CameraFit.bounds(
-                                bounds: LatLngBounds.fromPoints(routePoints),
-                                padding: const EdgeInsets.all(42),
-                              ),
-                            );
-                          }
-                        }
+                        setState(() => _estadoSeleccionado = 4);
+                        WidgetsBinding.instance.addPostFrameCallback((_) => _encuadrarRuta());
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: _mostrarMiRuta ? routeColor : Colors.white,
+                          color: _estadoSeleccionado == 4 ? routeColor : Colors.white.withValues(alpha: 0.95),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: routeColor, width: 1.5),
+                          border: Border.all(color: routeColor, width: _estadoSeleccionado == 4 ? 1.5 : 1),
                           boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2, offset: Offset(0, 1))],
                         ),
                         child: Text(
@@ -767,7 +978,7 @@ class _MapScreenState extends State<MapScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: _mostrarMiRuta ? Colors.white : routeColor,
+                            color: _estadoSeleccionado == 4 ? Colors.white : routeColor,
                           ),
                         ),
                       ),
@@ -827,6 +1038,89 @@ class _MapScreenState extends State<MapScreen> {
                     SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
                     SizedBox(width: 8),
                     Text('Cargando geodatos...', style: TextStyle(fontSize: 11)),
+                  ],
+                ),
+              ),
+            ),
+
+          // BARRA FLOTANTE DE SIMULACION DE RECORRIDO (CUANDO ESTA EN "MI RUTA")
+          if (_selectedItem == null && verMiRuta && _rutaVialCoords.length >= 2)
+            Positioned(
+              bottom: 16,
+              left: 12,
+              right: 74,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF111827).withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFF0F6856), width: 1.5),
+                  boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 3))],
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                      style: IconButton.styleFrom(
+                        backgroundColor: _simPlaying ? const Color(0xFFD97706) : const Color(0xFF0F6856),
+                        foregroundColor: Colors.white,
+                      ),
+                      tooltip: _simPlaying ? 'Pausar simulación' : 'Simular recorrido',
+                      icon: Icon(_simPlaying ? Icons.pause : Icons.play_arrow, size: 20),
+                      onPressed: _toggleSimulacion,
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                      color: Colors.white70,
+                      tooltip: 'Reiniciar recorrido',
+                      icon: const Icon(Icons.replay, size: 18),
+                      onPressed: _reiniciarSimulacion,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _simPlaying
+                                ? 'Simulando ruta vial (${_totalDistM > 0 ? ((_simDistM / _totalDistM) * 100).round() : 0}%)'
+                                : 'Ruta dbo.Vias (${_totalDistM.round()} m)',
+                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(3),
+                            child: LinearProgressIndicator(
+                              value: _totalDistM > 0 ? (_simDistM / _totalDistM).clamp(0.0, 1.0) : 0.0,
+                              minHeight: 5,
+                              backgroundColor: Colors.white24,
+                              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: _ciclarVelocidad,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '${_simSpeedMult.toInt()}x',
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

@@ -203,6 +203,47 @@ class ApiService {
     }
   }
 
+  static Future<({List<OrdenTrabajo> ordenes, List<List<double>> rutaVial, double distanciaM})> obtenerRutaVialPendiente({
+    String? usuario,
+    String tipoActividad = 'Corte',
+  }) async {
+    final user = usuario ?? currentUserSession?.login ?? 'Pedro';
+    final headers = <String, String>{};
+    if (!kIsWeb && sessionCookie != null) {
+      headers['Cookie'] = sessionCookie!;
+    }
+
+    final res = await _client
+        .get(
+          Uri.parse(
+            '$baseUrl/api/asignaciones/ruta-vial?usuario=${Uri.encodeComponent(user)}&tipo=${Uri.encodeComponent(tipoActividad)}',
+          ),
+          headers: headers,
+        )
+        .timeout(const Duration(seconds: 8));
+
+    if (res.statusCode == 200) {
+      final Map<String, dynamic> data = jsonDecode(res.body) as Map<String, dynamic>;
+      final List rawPuntos = (data['puntos'] as List?) ?? [];
+      final ordenes = rawPuntos
+          .map((x) => OrdenTrabajo.fromJson(x as Map<String, dynamic>, tipoActividad: tipoActividad))
+          .toList();
+
+      final List rawCoords = (data['coordenadasRuta'] as List?) ?? [];
+      final rutaVial = <List<double>>[];
+      for (final c in rawCoords) {
+        if (c is List && c.length >= 2) {
+          rutaVial.add([(c[0] as num).toDouble(), (c[1] as num).toDouble()]);
+        }
+      }
+
+      final distM = (data['distanciaTotalM'] as num?)?.toDouble() ?? 0.0;
+      return (ordenes: ordenes, rutaVial: rutaVial, distanciaM: distM);
+    }
+
+    throw Exception('Error HTTP ${res.statusCode}');
+  }
+
   static Future<bool> enviarTelemetriaGps({
     required String usuario,
     required double lat,

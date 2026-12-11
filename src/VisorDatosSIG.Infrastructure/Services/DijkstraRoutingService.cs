@@ -698,6 +698,82 @@ public class DijkstraRoutingService : IDijkstraRoutingService
         return rows;
     }
 
+    public async Task<RutaCalculadaDto> ObtenerRutaVialPendienteAsync(string usuario, string tipoActividad)
+    {
+        var puntos = await ObtenerAsignacionesPendientesAsync(usuario, tipoActividad);
+        if (puntos.Count == 0)
+        {
+            return new RutaCalculadaDto
+            {
+                TipoActividad = tipoActividad,
+                UsuarioTecnico = usuario,
+                Mensaje = "No hay ordenes pendientes."
+            };
+        }
+
+        using var conn = new SqlConnection(_connectionString);
+        await conn.OpenAsync();
+        const string sqlStart = @"
+            SELECT TOP 1 a.PuntoPartidaLat, a.PuntoPartidaLon
+            FROM dbo.Asignaciones a
+            INNER JOIN dbo.Usuarios u ON u.IdUsuario = a.IdUsuario
+            WHERE (u.Login = @Usuario OR u.Nombre = @Usuario)
+              AND a.TipoActividad = @TipoActividad
+              AND a.Estado = N'Pendiente'
+            ORDER BY a.IdAsignacion DESC;";
+        var startRow = await conn.QueryFirstOrDefaultAsync<dynamic>(sqlStart, new { Usuario = usuario, TipoActividad = tipoActividad });
+
+        double startLat = startRow?.PuntoPartidaLat != null ? (double)startRow.PuntoPartidaLat : puntos[0].Latitud;
+        double startLon = startRow?.PuntoPartidaLon != null ? (double)startRow.PuntoPartidaLon : puntos[0].Longitud;
+
+        EnsureGraphLoaded();
+        var rutaCoords = new List<double[]>();
+        SnappedPoint curSnap = SnapToNearestSegment(startLat, startLon);
+        rutaCoords.Add(new[] { curSnap.CurbLat, curSnap.CurbLon });
+
+        double distAcum = 0;
+        foreach (var p in puntos)
+        {
+            var targetSnap = SnapToNearestSegment(p.Latitud, p.Longitud);
+            var (segPath, segDist) = CalcularCaminoVialDirigido(curSnap, targetSnap);
+            distAcum += segDist;
+
+            foreach (var pt in segPath)
+            {
+                if (rutaCoords.Count == 0 ||
+                    CalcularDistanciaHaversine(rutaCoords[^1][0], rutaCoords[^1][1], pt[0], pt[1]) > 0.5)
+                {
+                    rutaCoords.Add(pt);
+                }
+            }
+
+            p.AccesoCalleLat = targetSnap.CurbLat;
+            p.AccesoCalleLon = targetSnap.CurbLon;
+            p.IndiceVerticeRuta = Math.Max(0, rutaCoords.Count - 1);
+            p.DistanciaTramoM = Math.Round(segDist, 1);
+            p.DistanciaAcumuladaM = Math.Round(distAcum, 1);
+            curSnap = targetSnap;
+        }
+
+        double velKmH = 20.0;
+        int tiempoMin = (int)Math.Ceiling((distAcum / 1000.0) / velKmH * 60.0);
+
+        return new RutaCalculadaDto
+        {
+            TipoActividad = tipoActividad,
+            UsuarioTecnico = usuario,
+            PuntoPartidaLat = startLat,
+            PuntoPartidaLon = startLon,
+            CantidadPuntos = puntos.Count,
+            DistanciaTotalM = Math.Round(distAcum, 1),
+            TiempoEstimadoMinutos = tiempoMin,
+            VelocidadKmH = velKmH,
+            Mensaje = $"Ruta vial cargada sobre dbo.Vias con {puntos.Count} puntos.",
+            Puntos = puntos,
+            CoordenadasRuta = rutaCoords
+        };
+    }
+
     public async Task<MonitoreoRecorridoDto> ObtenerMonitoreoPersonalAsync(string? fecha, string? trabajador, string? actividad)
     {
         using var conn = new SqlConnection(_connectionString);
