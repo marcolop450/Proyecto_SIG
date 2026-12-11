@@ -301,22 +301,22 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 8),
 
-                          // Rol 2: Cortador (Carlos Méndez)
+                          // Rol 2: Cortador (Pedro)
                           _buildRoleButton(
-                            rolTitulo: 'Cortador (Carlos)',
-                            usuario: 'carlos.mendez',
-                            password: 'Carlos123!',
+                            rolTitulo: 'Cortador (Pedro)',
+                            usuario: 'Pedro',
+                            password: 'Pedro123!',
                             descripcion: 'Bandeja exclusiva de cortes pendientes en campo',
                             badgeColor: const Color(0xFFDC2626),
                             icono: Icons.content_cut_outlined,
                           ),
                           const SizedBox(height: 8),
 
-                          // Rol 3: Reconectador (Sofía Vargas)
+                          // Rol 3: Reconectador (Juan)
                           _buildRoleButton(
-                            rolTitulo: 'Reconectador (Sofía)',
-                            usuario: 'sofia.vargas',
-                            password: 'Sofia123!',
+                            rolTitulo: 'Reconectador (Juan)',
+                            usuario: 'Juan',
+                            password: 'Juan123!',
                             descripcion: 'Bandeja exclusiva de reconexiones en campo',
                             badgeColor: const Color(0xFF7C3AED),
                             icono: Icons.autorenew_outlined,

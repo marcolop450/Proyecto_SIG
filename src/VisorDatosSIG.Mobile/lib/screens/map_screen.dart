@@ -35,8 +35,9 @@ class _MapScreenState extends State<MapScreen> {
   double _simSpeedMult = 1.0;
   int _gpsSyncTicks = 0;
 
-  // Estilo de capa base (igual que la web: topo, esri, osm)
-  String _capaBase = 'topo'; // Por defecto topográfico como en la web
+  // Estilo de capa base (OSM confiable, Carto Voyager claro y Esri Satélite)
+  String _capaBase = 'osm';
+  LatLngBounds? _visibleBounds;
   bool _mostrarPuntosSuministro = true;
   bool _soloSeleccionado = false;
   Inmueble? _selectedItem;
@@ -225,7 +226,7 @@ class _MapScreenState extends State<MapScreen> {
     final items = await ApiService.buscarInmuebles(tipoPredio: 'CON_SUMINISTRO');
     if (!mounted) return;
 
-    final List<Inmueble> puntos = items.where((i) => i.latitud != null && i.longitud != null).take(300).toList();
+    final List<Inmueble> puntos = items.where((i) => i.latitud != null && i.longitud != null).toList();
 
     List<OrdenTrabajo> rutaAsignada = [];
     List<LatLng> rutaVialPts = [];
@@ -285,11 +286,11 @@ class _MapScreenState extends State<MapScreen> {
     switch (_capaBase) {
       case 'esri':
         return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+      case 'voyager':
+        return 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
       case 'osm':
-        return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-      case 'topo':
       default:
-        return 'https://tile.opentopomap.org/{z}/{x}/{y}.png';
+        return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
     }
   }
 
@@ -343,30 +344,30 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                   const Divider(height: 20),
 
-                  // Opción 1: Topográfico
+                  // Opción 1: Calles Urbano (OpenStreetMap)
                   _buildCapaRadio(
-                    titulo: 'Topográfico (OpenTopoMap)',
-                    subtitulo: 'Curvas de nivel, relieve y vegetación (Predeterminado Web)',
-                    valor: 'topo',
-                    icono: Icons.terrain,
+                    titulo: 'Calles Urbano (OpenStreetMap)',
+                    subtitulo: 'Trazado vial, nomenclatura urbana y sentidos',
+                    valor: 'osm',
+                    icono: Icons.map,
                     setModalState: setModalState,
                   ),
 
-                  // Opción 2: Satelital HD
+                  // Opción 2: Mapa Claro (Carto Voyager)
+                  _buildCapaRadio(
+                    titulo: 'Mapa Claro (Carto Voyager)',
+                    subtitulo: 'Cartografía limpia de carga rápida',
+                    valor: 'voyager',
+                    icono: Icons.layers_outlined,
+                    setModalState: setModalState,
+                  ),
+
+                  // Opción 3: Satelital HD
                   _buildCapaRadio(
                     titulo: 'Satélite HD (Esri World Imagery)',
                     subtitulo: 'Ortofoto aérea de alta resolución satelital',
                     valor: 'esri',
                     icono: Icons.satellite_alt,
-                    setModalState: setModalState,
-                  ),
-
-                  // Opción 3: OpenStreetMap
-                  _buildCapaRadio(
-                    titulo: 'Calles Urbano (OpenStreetMap)',
-                    subtitulo: 'Trazado vial, nomenclatura urbana y manzanas',
-                    valor: 'osm',
-                    icono: Icons.map,
                     setModalState: setModalState,
                   ),
 
@@ -675,9 +676,14 @@ class _MapScreenState extends State<MapScreen> {
 
     if (_mostrarPuntosSuministro && _estadoSeleccionado != 4) {
       if (!_soloSeleccionado) {
-        // Mostrar puntos generales
+        int addedCount = 0;
         for (final item in _inmuebles) {
           if (_estadoSeleccionado != 0 && item.estado != _estadoSeleccionado) continue;
+
+          if (_visibleBounds != null) {
+            final pt = LatLng(item.latitud!, item.longitud!);
+            if (!_visibleBounds!.contains(pt)) continue;
+          }
 
           // Si es el target, lo dibujaremos de forma destacada después
           if (hasTarget &&
@@ -710,6 +716,8 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
           );
+          addedCount++;
+          if (addedCount >= 450) break;
         }
       }
     }
@@ -881,13 +889,20 @@ class _MapScreenState extends State<MapScreen> {
               initialZoom: _selectedItem != null ? 17.5 : 14.5,
               minZoom: 10,
               maxZoom: 19,
+              onMapEvent: (event) {
+                if (event is MapEventMoveEnd || event is MapEventScrollWheelZoom) {
+                  setState(() {
+                    _visibleBounds = event.camera.visibleBounds;
+                  });
+                }
+              },
             ),
             children: [
               TileLayer(
                 key: ValueKey(_capaBase),
                 urlTemplate: _getUrlTemplate(),
-                userAgentPackageName: 'com.uagrm.visordatossig',
-                maxZoom: _capaBase == 'topo' ? 17 : 19,
+                userAgentPackageName: 'com.uagrm.hidroredsig',
+                maxZoom: 19,
               ),
               if (verMiRuta && _rutaVialCoords.length >= 2)
                 PolylineLayer(
@@ -1006,7 +1021,7 @@ class _MapScreenState extends State<MapScreen> {
                   Icon(
                     _capaBase == 'esri'
                         ? Icons.satellite_alt
-                        : (_capaBase == 'topo' ? Icons.terrain : Icons.map),
+                        : (_capaBase == 'voyager' ? Icons.layers_outlined : Icons.map),
                     color: Colors.white,
                     size: 13,
                   ),
@@ -1014,7 +1029,7 @@ class _MapScreenState extends State<MapScreen> {
                   Text(
                     _capaBase == 'esri'
                         ? 'Satélite HD'
-                        : (_capaBase == 'topo' ? 'OpenTopoMap (Relieve)' : 'OpenStreetMap'),
+                        : (_capaBase == 'voyager' ? 'Mapa Claro (Carto Voyager)' : 'OpenStreetMap'),
                     style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w500),
                   ),
                 ],

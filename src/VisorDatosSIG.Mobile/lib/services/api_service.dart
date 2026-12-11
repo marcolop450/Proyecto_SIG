@@ -176,7 +176,7 @@ class ApiService {
     String? usuario,
     String tipoActividad = 'Corte',
   }) async {
-    final user = usuario ?? currentUserSession?.login ?? 'carlos.mendez';
+    final user = usuario ?? currentUserSession?.login ?? 'Pedro';
     final headers = <String, String>{};
     if (!kIsWeb && sessionCookie != null) {
       headers['Cookie'] = sessionCookie!;
@@ -208,7 +208,7 @@ class ApiService {
     String? usuario,
     String tipoActividad = 'Corte',
   }) async {
-    final user = usuario ?? currentUserSession?.login ?? 'carlos.mendez';
+    final user = usuario ?? currentUserSession?.login ?? 'Pedro';
     final headers = <String, String>{};
     if (!kIsWeb && sessionCookie != null) {
       headers['Cookie'] = sessionCookie!;

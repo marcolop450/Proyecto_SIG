@@ -152,22 +152,38 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
 
   Future<void> _enviarPingGPS() async {
     try {
-      final user = ApiService.currentUserSession?.login ?? 'carlos.mendez';
+      final user = ApiService.currentUserSession?.login ?? 'Pedro';
 
       if (ApiService.modoSimulacion) {
-        double lat = -16.375350;
-        double lon = -60.960500;
+        double lat = -16.378061;
+        double lon = -60.965210;
+        bool terminado = false;
         if (_rutaVialSim.isNotEmpty) {
-          final pt = _rutaVialSim[_simVertexIdx % _rutaVialSim.length];
-          lat = pt[0];
-          lon = pt[1];
-          _simVertexIdx = (_simVertexIdx + 1) % _rutaVialSim.length;
+          if (_simVertexIdx >= _rutaVialSim.length) {
+            terminado = true;
+          } else {
+            final pt = _rutaVialSim[_simVertexIdx];
+            lat = pt[0];
+            lon = pt[1];
+            _simVertexIdx++;
+            if (_simVertexIdx >= _rutaVialSim.length) {
+              terminado = true;
+            }
+          }
         } else if (_ordenes.isNotEmpty) {
-          final ord = _ordenes[_simVertexIdx % _ordenes.length];
-          lat = ord.destinoLat;
-          lon = ord.destinoLon;
-          _simVertexIdx = (_simVertexIdx + 1) % _ordenes.length;
+          if (_simVertexIdx >= _ordenes.length) {
+            terminado = true;
+          } else {
+            final ord = _ordenes[_simVertexIdx];
+            lat = ord.destinoLat;
+            lon = ord.destinoLon;
+            _simVertexIdx++;
+            if (_simVertexIdx >= _ordenes.length) {
+              terminado = true;
+            }
+          }
         }
+
         _gpsEnviadosCount++;
         await ApiService.enviarTelemetriaGps(
           usuario: user,
@@ -176,8 +192,24 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
           velocidad: 20.0,
           rumbo: 0.0,
           precision: 4.0,
-          estado: '$_gpsEnviadosCount/${_ordenes.length} · Simulado en calle ($_tipoActividad)',
+          estado: terminado
+              ? 'Recorrido completado ($_gpsEnviadosCount pings · $_tipoActividad)'
+              : '$_gpsEnviadosCount/${_ordenes.length} · Simulado en calle ($_tipoActividad)',
         );
+        if (terminado) {
+          _gpsTimer?.cancel();
+          _gpsTimer = null;
+          if (mounted) {
+            setState(() => _monitoreoActivo = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Recorrido simulado completado (llegó al último punto).'),
+                backgroundColor: Color(0xFF2563EB),
+              ),
+            );
+          }
+          return;
+        }
         if (mounted) setState(() {});
         return;
       }
@@ -212,7 +244,7 @@ class _CortesPendientesScreenState extends State<CortesPendientesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tecnicoNombre = ApiService.currentUserSession?.nombre ?? 'Carlos Méndez';
+    final tecnicoNombre = ApiService.currentUserSession?.nombre ?? 'Pedro';
     final esReconexion = _tipoActividad == 'Reconexion';
 
     return Scaffold(

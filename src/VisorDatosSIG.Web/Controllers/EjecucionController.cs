@@ -24,11 +24,11 @@ public class EjecucionController : Controller
         var tecnicos = esPlanificador
             ? await _routingService.ObtenerTecnicosPorRolAsync("Cortador")
             : new List<string>();
-        if (esPlanificador && tecnicos.Count == 0) tecnicos.Add("carlos.mendez");
+        if (esPlanificador && tecnicos.Count == 0) tecnicos.Add("Pedro");
 
         string targetUser = esPlanificador
             ? (!string.IsNullOrWhiteSpace(usuario) && tecnicos.Contains(usuario) ? usuario : tecnicos[0])
-            : (User.Identity?.Name ?? "carlos.mendez");
+            : (User.Identity?.Name ?? "Pedro");
 
         ViewBag.EsPlanificador = esPlanificador;
         ViewBag.Usuario = targetUser;
@@ -48,7 +48,7 @@ public class EjecucionController : Controller
         var tecnicos = esPlanificador
             ? await _routingService.ObtenerTecnicosPorRolAsync("Reconexion", "Lecturador")
             : new List<string>();
-        if (esPlanificador && tecnicos.Count == 0) tecnicos.Add("sofia.vargas");
+        if (esPlanificador && tecnicos.Count == 0) tecnicos.Add("Juan");
 
         string targetUser = esPlanificador
             ? (!string.IsNullOrWhiteSpace(usuario) && tecnicos.Contains(usuario) ? usuario : tecnicos[0])

@@ -20,7 +20,7 @@ public class AsignacionesController : Controller
     public async Task<IActionResult> Cortes()
     {
         var cortadores = await _routingService.ObtenerTecnicosPorRolAsync("Cortador");
-        ViewBag.Tecnicos = cortadores.Count > 0 ? cortadores : new List<string> { "carlos.mendez" };
+        ViewBag.Tecnicos = cortadores.Count > 0 ? cortadores : new List<string> { "Pedro" };
         return View();
     }
 
@@ -30,7 +30,7 @@ public class AsignacionesController : Controller
     public async Task<IActionResult> Reconexiones()
     {
         var reconectadores = await _routingService.ObtenerTecnicosPorRolAsync("Reconexion", "Lecturador");
-        ViewBag.Tecnicos = reconectadores.Count > 0 ? reconectadores : new List<string> { "sofia.vargas" };
+        ViewBag.Tecnicos = reconectadores.Count > 0 ? reconectadores : new List<string> { "Juan" };
         return View();
     }
 

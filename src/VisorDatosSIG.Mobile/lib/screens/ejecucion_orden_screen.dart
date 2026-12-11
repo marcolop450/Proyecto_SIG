@@ -16,9 +16,6 @@ class EjecucionOrdenScreen extends StatefulWidget {
 }
 
 class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
-  static const String _demoMeterPngBase64 =
-      'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAaElEQVR4nO3PsQ2CUAAA0b8Mk7m4PZUmFDaEygkMuY+85Aa4N17b59KN/ACgPgCoDwD+FbA81qkCqAOoA6gDqAP49nzvpwYAAAAAAAAAMDOgCqAOoA6gDqDufoCrBFAHUAdQN/KDHwEHKBD5Fr8Z0CMAAAAASUVORK5CYII=';
-
   late TextEditingController _nroMedidorController;
   late TextEditingController _avanceController;
   late TextEditingController _obsController;
@@ -181,26 +178,22 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
       return;
     }
 
-    if (ApiService.modoSimulacion) {
-      setState(() {
-        _fotosBase64.add(_demoMeterPngBase64);
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Fotografía de medidor ${_nroMedidorController.text} simulada (${_fotosBase64.length}/3).'),
-          backgroundColor: const Color(0xFF2563EB),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
-
     try {
-      final XFile? foto = await _picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 70,
-        maxWidth: 1280,
-      );
+      XFile? foto;
+      try {
+        foto = await _picker.pickImage(
+          source: ImageSource.camera,
+          imageQuality: 70,
+          maxWidth: 1280,
+        );
+      } catch (_) {
+        // En navegador web / escritorio sin cámara directa, abrir selector de imagen/cámara del sistema
+        foto = await _picker.pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 70,
+          maxWidth: 1280,
+        );
+      }
       if (foto == null) return;
 
       final bytes = await foto.readAsBytes();
@@ -209,15 +202,12 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
       setState(() {
         _fotosBase64.add(b64);
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _fotosBase64.add(_demoMeterPngBase64);
-      });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cámara no disponible en navegador; se adjuntó captura de prueba.'),
-          backgroundColor: Color(0xFF2563EB),
+        SnackBar(
+          content: Text('No se pudo capturar fotografía de cámara: $e'),
+          backgroundColor: Colors.red,
         ),
       );
     }

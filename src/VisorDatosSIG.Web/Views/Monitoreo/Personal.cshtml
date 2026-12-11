@@ -1,10 +1,10 @@
 @model VisorDatosSIG.Application.DTOs.MonitoreoRecorridoDto
 @{
     ViewData["Title"] = "Monitoreo de Personal";
-    var trabajadores = ViewBag.Trabajadores as List<string> ?? new List<string> { "carlos.mendez", "Todos" };
+    var trabajadores = ViewBag.Trabajadores as List<string> ?? new List<string> { "Pedro", "Todos" };
     bool esPlanificador = (ViewBag.EsPlanificador as bool?) == true;
-    string fechaSel = ViewBag.Fecha as string ?? "2026-10-18";
-    string trabajadorSel = ViewBag.Trabajador as string ?? "carlos.mendez";
+    string fechaSel = ViewBag.Fecha as string ?? "2026-09-26";
+    string trabajadorSel = ViewBag.Trabajador as string ?? "Pedro";
     string actividadSel = ViewBag.Actividad as string ?? "Corte";
     var listaPosiciones = Model.Posiciones ?? new List<VisorDatosSIG.Application.DTOs.PosicionGpsDto>();
     var firstPos = listaPosiciones.FirstOrDefault();
