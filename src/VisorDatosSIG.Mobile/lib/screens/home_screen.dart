@@ -188,7 +188,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final activeIndex = tabs.indexWhere((t) => t.id == activeId);
 
     return Scaffold(
-      body: tabs[activeIndex].screen,
+      body: IndexedStack(
+        index: activeIndex,
+        children: tabs.map((t) => t.screen).toList(),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: activeIndex,
         onDestinationSelected: (idx) {

@@ -605,6 +605,27 @@ public class DijkstraRoutingService : IDijkstraRoutingService
                 idUsuario = 1; // Default a admin si no se encuentra
             }
 
+            // Reemplazar asignaciones pendientes previas del mismo tecnico y tipo para evitar ordenes duplicadas (1,1,2,2)
+            const string sqlReemplazarPrevias = @"
+                UPDATE d
+                SET d.EstadoOrden = N'Reemplazada'
+                FROM dbo.DetalleAsignacion d
+                INNER JOIN dbo.Asignaciones a ON a.IdAsignacion = d.IdAsignacion
+                WHERE a.IdUsuario = @IdUsuario
+                  AND a.TipoActividad = @TipoActividad
+                  AND d.EstadoOrden = N'Pendiente';
+
+                UPDATE dbo.Asignaciones
+                SET Estado = N'Reemplazada'
+                WHERE IdUsuario = @IdUsuario
+                  AND TipoActividad = @TipoActividad
+                  AND Estado = N'Pendiente';";
+
+            await conn.ExecuteAsync(sqlReemplazarPrevias, new {
+                IdUsuario = idUsuario,
+                request.TipoActividad
+            }, trans);
+
             const string sqlAsig = @"
                 INSERT INTO dbo.Asignaciones 
                 (IdUsuario, TipoActividad, FechaAsignacion, Estado, PuntoPartidaLat, PuntoPartidaLon, CantidadPuntos, DistanciaTotalM)

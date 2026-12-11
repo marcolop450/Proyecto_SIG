@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/inmueble.dart';
+import '../models/orden_trabajo.dart';
 import '../services/api_service.dart';
+import 'ejecucion_orden_screen.dart';
 
 class MapScreen extends StatefulWidget {
   final LatLng? targetLocation;
@@ -17,6 +19,8 @@ class MapScreen extends StatefulWidget {
 class _MapScreenState extends State<MapScreen> {
   final MapController _mapController = MapController();
   List<Inmueble> _inmuebles = [];
+  List<OrdenTrabajo> _miRuta = [];
+  bool _mostrarMiRuta = true;
   bool _loading = false;
   LatLng _center = const LatLng(-16.377, -60.963);
   int _estadoSeleccionado = 0; // 0=Todos, 1=Normal, 2=Para Corte, 3=Cortado
@@ -43,9 +47,21 @@ class _MapScreenState extends State<MapScreen> {
     final items = await ApiService.buscarInmuebles(tipoPredio: 'CON_SUMINISTRO');
     if (!mounted) return;
 
-    final List<Inmueble> puntos = items.where((i) => i.latitud != null && i.longitud != null).take(200).toList();
+    final List<Inmueble> puntos = items.where((i) => i.latitud != null && i.longitud != null).take(1500).toList();
 
-    // Asegurar que el predio seleccionado siempre esté en la lista, incluso si es baldío o no estaba en los primeros 200
+    List<OrdenTrabajo> rutaAsignada = [];
+    final bool esTecnicoORuta = ApiService.isCortador ||
+        ApiService.isReconectador ||
+        ApiService.isOperador ||
+        ApiService.isAdmin;
+    if (esTecnicoORuta) {
+      try {
+        final tipo = (ApiService.isReconectador && !ApiService.isCortador) ? 'Reconexion' : 'Corte';
+        rutaAsignada = await ApiService.obtenerCortesPendientes(tipoActividad: tipo);
+      } catch (_) {}
+    }
+
+    // Asegurar que el predio seleccionado siempre esté en la lista, incluso si es baldío o no estaba en los primeros 1500
     if (_selectedItem != null && _selectedItem!.latitud != null && _selectedItem!.longitud != null) {
       final exists = puntos.any((p) =>
           (p.codFijo != null && p.codFijo == _selectedItem!.codFijo) ||
@@ -55,8 +71,11 @@ class _MapScreenState extends State<MapScreen> {
       }
     }
 
+    if (!mounted) return;
+
     setState(() {
       _inmuebles = puntos;
+      _miRuta = rutaAsignada;
       _loading = false;
     });
 
@@ -472,8 +491,8 @@ class _MapScreenState extends State<MapScreen> {
           markers.add(
             Marker(
               point: LatLng(item.latitud!, item.longitud!),
-              width: 22,
-              height: 22,
+              width: 16,
+              height: 16,
               child: GestureDetector(
                 onTap: () => _mostrarFichaTecnica(item),
                 child: Container(
@@ -484,9 +503,9 @@ class _MapScreenState extends State<MapScreen> {
                             ? const Color(0xFFB84A39)
                             : const Color(0xFF5E7A4A),
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.5),
+                    border: Border.all(color: Colors.white, width: 1.2),
                     boxShadow: const [
-                      BoxShadow(color: Colors.black26, blurRadius: 3),
+                      BoxShadow(color: Colors.black26, blurRadius: 2),
                     ],
                   ),
                 ),
@@ -494,6 +513,48 @@ class _MapScreenState extends State<MapScreen> {
             ),
           );
         }
+      }
+    }
+
+    // PUNTOS DE RUTA ASIGNADA NUMERADOS (#1, #2, ...)
+    final List<LatLng> routePoints = [];
+    final Color routeColor = (ApiService.isReconectador && !ApiService.isCortador)
+        ? const Color(0xFF7C3AED)
+        : const Color(0xFF1D4ED8);
+
+    if (_mostrarMiRuta && _miRuta.isNotEmpty) {
+      for (final orden in _miRuta) {
+        final pt = LatLng(orden.destinoLat, orden.destinoLon);
+        routePoints.add(pt);
+        markers.add(
+          Marker(
+            point: pt,
+            width: 30,
+            height: 30,
+            child: GestureDetector(
+              onTap: () async {
+                final actualizado = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(builder: (_) => EjecucionOrdenScreen(orden: orden)),
+                );
+                if (actualizado == true) _cargarPuntos();
+              },
+              child: Container(
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: routeColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                  boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(0, 1))],
+                ),
+                child: Text(
+                  '${orden.ordenSecuencia}',
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ),
+        );
       }
     }
 
@@ -611,6 +672,16 @@ class _MapScreenState extends State<MapScreen> {
                 userAgentPackageName: 'com.uagrm.visordatossig',
                 maxZoom: _capaBase == 'topo' ? 17 : 19,
               ),
+              if (routePoints.length >= 2)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: routePoints,
+                      color: routeColor.withValues(alpha: 0.85),
+                      strokeWidth: 4.0,
+                    ),
+                  ],
+                ),
               MarkerLayer(markers: markers),
             ],
           ),
@@ -665,6 +736,43 @@ class _MapScreenState extends State<MapScreen> {
                   _buildFiltroChip('Para Corte', 2, const Color(0xFFC27D38)),
                   const SizedBox(width: 6),
                   _buildFiltroChip('Cortados', 3, const Color(0xFFB84A39)),
+                  if (_miRuta.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    GestureDetector(
+                      onTap: () {
+                        setState(() => _mostrarMiRuta = !_mostrarMiRuta);
+                        if (_mostrarMiRuta && routePoints.isNotEmpty) {
+                          if (routePoints.length == 1) {
+                            _mapController.move(routePoints.first, 17.0);
+                          } else {
+                            _mapController.fitCamera(
+                              CameraFit.bounds(
+                                bounds: LatLngBounds.fromPoints(routePoints),
+                                padding: const EdgeInsets.all(42),
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: _mostrarMiRuta ? routeColor : Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: routeColor, width: 1.5),
+                          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2, offset: Offset(0, 1))],
+                        ),
+                        child: Text(
+                          'Mi Ruta (${_miRuta.length})',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: _mostrarMiRuta ? Colors.white : routeColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
