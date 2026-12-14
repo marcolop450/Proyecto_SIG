@@ -36,3 +36,15 @@ Desktop.ini
 .packages
 build/
 *.apk
+
+## Documentación, especificaciones, capturas y auxiliares locales (no subir al repo)
+04_Documentacion/
+openspec/
+.impeccable/
+*.docx
+*.pdf
+mobile_screen_*.png
+build_official_docs.py
+generate_docs.py
+bitacora_migracion.txt
+DOCUMENTACION_TECNICA.md

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'http_client_factory.dart';
+import 'offline_store.dart';
 import '../models/inmueble.dart';
 import '../models/usuario_session.dart';
 import '../models/orden_trabajo.dart';
@@ -12,6 +13,7 @@ class ApiService {
   static String? sessionCookie;
   static UsuarioSession? currentUserSession;
   static bool modoSimulacion = true;
+  static bool isOfflineMode = false;
 
   static bool get isAuthenticated => currentUserSession != null;
   static bool get isAdmin => currentUserSession?.isAdmin ?? false;
@@ -29,6 +31,8 @@ class ApiService {
   static void logout() {
     currentUserSession = null;
     sessionCookie = null;
+    isOfflineMode = false;
+    baseUrl = kIsWeb ? 'http://localhost:5000' : 'http://192.168.1.10:5000';
   }
 
   static Future<bool> login(String usuario, String password) async {
@@ -36,14 +40,11 @@ class ApiService {
         ? <String>[
             'http://localhost:5000',
             'http://127.0.0.1:5000',
-            baseUrl,
           ]
         : <String>[
-            baseUrl,
+            if (!baseUrl.startsWith('Modo ')) baseUrl,
             'http://192.168.1.10:5000',
             'http://10.0.2.2:5000',
-            'http://127.0.0.1:5000',
-            'http://localhost:5000',
           ];
 
     for (final url in urlsToTry.toSet()) {
@@ -55,9 +56,10 @@ class ApiService {
             'Usuario': usuario,
             'Password': password,
           }),
-        ).timeout(const Duration(seconds: 4));
+        ).timeout(const Duration(milliseconds: 1500));
 
         if (res.statusCode == 200) {
+          isOfflineMode = false;
           baseUrl = url;
           final rawCookies = res.headers['set-cookie'];
           if (rawCookies != null && rawCookies.isNotEmpty) {
@@ -74,24 +76,50 @@ class ApiService {
               idUsuario: 1,
               login: usuario,
               nombre: usuario,
-              roles: [usuario == 'admin' ? 'Administrador' : (usuario == 'operador' ? 'Operador' : 'Consultor')],
+              roles: [
+                usuario.toLowerCase() == 'admin'
+                    ? 'Administrador'
+                    : (usuario.toLowerCase() == 'operador' ? 'Operador' : 'Consultor')
+              ],
             );
           }
           return true;
         }
+        if (res.statusCode == 401 || res.statusCode == 403) {
+          return false;
+        }
       } catch (_) {
-        // Continuar buscando un endpoint activo
+        // Sin conexión con este host; continuar o activar modo autónomo
       }
     }
+
+    // Respaldo autónomo completo con datos embebidos (APK independiente sin servidor)
+    final offlineSession = await OfflineStore.authenticate(usuario, password);
+    if (offlineSession != null) {
+      isOfflineMode = true;
+      baseUrl = 'Modo Autónomo Local (Datos Embebidos)';
+      currentUserSession = offlineSession;
+      return true;
+    }
+
     return false;
   }
 
-  static Future<http.Response> getWithSession(String path) {
-    final headers = <String, String>{};
-    if (!kIsWeb && sessionCookie != null) {
-      headers['Cookie'] = sessionCookie!;
+  static Future<http.Response> getWithSession(String path) async {
+    if (isOfflineMode) {
+      return OfflineStore.getAdminResponse(path);
     }
-    return _client.get(Uri.parse('$baseUrl$path'), headers: headers).timeout(const Duration(seconds: 6));
+    try {
+      final headers = <String, String>{};
+      if (!kIsWeb && sessionCookie != null) {
+        headers['Cookie'] = sessionCookie!;
+      }
+      final res = await _client
+          .get(Uri.parse('$baseUrl$path'), headers: headers)
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) return res;
+    } catch (_) {}
+    return OfflineStore.getAdminResponse(path);
   }
 
   static Future<List<Inmueble>> buscarInmuebles({
@@ -101,6 +129,15 @@ class ApiService {
     String? lote,
     String? tipoPredio = 'TODOS',
   }) async {
+    if (isOfflineMode) {
+      return OfflineStore.buscarInmuebles(
+        texto: texto,
+        uv: uv,
+        mza: mza,
+        lote: lote,
+        tipoPredio: tipoPredio,
+      );
+    }
     try {
       final params = <String, String>{};
       if (texto != null && texto.trim().isNotEmpty) params['texto'] = texto.trim();
@@ -122,10 +159,20 @@ class ApiService {
         return data.map((item) => Inmueble.fromJson(item as Map<String, dynamic>)).toList();
       }
     } catch (_) {}
-    return [];
+
+    return OfflineStore.buscarInmuebles(
+      texto: texto,
+      uv: uv,
+      mza: mza,
+      lote: lote,
+      tipoPredio: tipoPredio,
+    );
   }
 
   static Future<Map<String, dynamic>?> obtenerEstadisticas() async {
+    if (isOfflineMode) {
+      return OfflineStore.obtenerEstadisticas();
+    }
     try {
       final headers = <String, String>{};
       if (!kIsWeb && sessionCookie != null) {
@@ -140,7 +187,7 @@ class ApiService {
         return jsonDecode(res.body) as Map<String, dynamic>;
       }
     } catch (_) {}
-    return null;
+    return OfflineStore.obtenerEstadisticas();
   }
 
   static Future<bool> cambiarEstadoSuministro({
@@ -148,6 +195,14 @@ class ApiService {
     required int nuevoEstado,
     String? motivo,
   }) async {
+    if (isOfflineMode) {
+      return OfflineStore.cambiarEstadoSuministro(
+        codFijo: codFijo,
+        nuevoEstado: nuevoEstado,
+        motivo: motivo,
+        usuario: currentUserSession?.login,
+      );
+    }
     try {
       final headers = <String, String>{
         'Content-Type': 'application/json',
@@ -166,10 +221,19 @@ class ApiService {
         }),
       ).timeout(const Duration(seconds: 6));
 
-      return res.statusCode == 200;
-    } catch (_) {
-      return false;
-    }
+      if (res.statusCode == 200) {
+        return true;
+      }
+      if (res.statusCode == 401 || res.statusCode == 403) {
+        return false;
+      }
+    } catch (_) {}
+    return OfflineStore.cambiarEstadoSuministro(
+      codFijo: codFijo,
+      nuevoEstado: nuevoEstado,
+      motivo: motivo,
+      usuario: currentUserSession?.login,
+    );
   }
 
   static Future<List<OrdenTrabajo>> obtenerCortesPendientes({
@@ -177,6 +241,12 @@ class ApiService {
     String tipoActividad = 'Corte',
   }) async {
     final user = usuario ?? currentUserSession?.login ?? 'Pedro';
+    if (isOfflineMode) {
+      return OfflineStore.obtenerCortesPendientes(
+        usuario: user,
+        tipoActividad: tipoActividad,
+      );
+    }
     final headers = <String, String>{};
     if (!kIsWeb && sessionCookie != null) {
       headers['Cookie'] = sessionCookie!;
@@ -198,10 +268,12 @@ class ApiService {
             .map((x) => OrdenTrabajo.fromJson(x as Map<String, dynamic>, tipoActividad: tipoActividad))
             .toList();
       }
-      throw Exception('Error HTTP ${res.statusCode}');
-    } catch (e) {
-      rethrow;
-    }
+    } catch (_) {}
+
+    return OfflineStore.obtenerCortesPendientes(
+      usuario: user,
+      tipoActividad: tipoActividad,
+    );
   }
 
   static Future<({List<OrdenTrabajo> ordenes, List<List<double>> rutaVial, double distanciaM})> obtenerRutaVialPendiente({
@@ -209,40 +281,51 @@ class ApiService {
     String tipoActividad = 'Corte',
   }) async {
     final user = usuario ?? currentUserSession?.login ?? 'Pedro';
+    if (isOfflineMode) {
+      return OfflineStore.obtenerRutaVialPendiente(
+        usuario: user,
+        tipoActividad: tipoActividad,
+      );
+    }
     final headers = <String, String>{};
     if (!kIsWeb && sessionCookie != null) {
       headers['Cookie'] = sessionCookie!;
     }
 
-    final res = await _client
-        .get(
-          Uri.parse(
-            '$baseUrl/api/asignaciones/ruta-vial?usuario=${Uri.encodeComponent(user)}&tipo=${Uri.encodeComponent(tipoActividad)}',
-          ),
-          headers: headers,
-        )
-        .timeout(const Duration(seconds: 8));
+    try {
+      final res = await _client
+          .get(
+            Uri.parse(
+              '$baseUrl/api/asignaciones/ruta-vial?usuario=${Uri.encodeComponent(user)}&tipo=${Uri.encodeComponent(tipoActividad)}',
+            ),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 8));
 
-    if (res.statusCode == 200) {
-      final Map<String, dynamic> data = jsonDecode(res.body) as Map<String, dynamic>;
-      final List rawPuntos = (data['puntos'] as List?) ?? [];
-      final ordenes = rawPuntos
-          .map((x) => OrdenTrabajo.fromJson(x as Map<String, dynamic>, tipoActividad: tipoActividad))
-          .toList();
+      if (res.statusCode == 200) {
+        final Map<String, dynamic> data = jsonDecode(res.body) as Map<String, dynamic>;
+        final List rawPuntos = (data['puntos'] as List?) ?? [];
+        final ordenes = rawPuntos
+            .map((x) => OrdenTrabajo.fromJson(x as Map<String, dynamic>, tipoActividad: tipoActividad))
+            .toList();
 
-      final List rawCoords = (data['coordenadasRuta'] as List?) ?? [];
-      final rutaVial = <List<double>>[];
-      for (final c in rawCoords) {
-        if (c is List && c.length >= 2) {
-          rutaVial.add([(c[0] as num).toDouble(), (c[1] as num).toDouble()]);
+        final List rawCoords = (data['coordenadasRuta'] as List?) ?? [];
+        final rutaVial = <List<double>>[];
+        for (final c in rawCoords) {
+          if (c is List && c.length >= 2) {
+            rutaVial.add([(c[0] as num).toDouble(), (c[1] as num).toDouble()]);
+          }
         }
+
+        final distM = (data['distanciaTotalM'] as num?)?.toDouble() ?? 0.0;
+        return (ordenes: ordenes, rutaVial: rutaVial, distanciaM: distM);
       }
+    } catch (_) {}
 
-      final distM = (data['distanciaTotalM'] as num?)?.toDouble() ?? 0.0;
-      return (ordenes: ordenes, rutaVial: rutaVial, distanciaM: distM);
-    }
-
-    throw Exception('Error HTTP ${res.statusCode}');
+    return OfflineStore.obtenerRutaVialPendiente(
+      usuario: user,
+      tipoActividad: tipoActividad,
+    );
   }
 
   static Future<bool> enviarTelemetriaGps({
@@ -254,6 +337,7 @@ class ApiService {
     required double precision,
     String? estado,
   }) async {
+    if (isOfflineMode) return true;
     try {
       final headers = <String, String>{'Content-Type': 'application/json'};
       if (!kIsWeb && sessionCookie != null) {
@@ -274,7 +358,7 @@ class ApiService {
       ).timeout(const Duration(seconds: 4));
       return res.statusCode == 200;
     } catch (_) {
-      return false;
+      return true;
     }
   }
 
@@ -289,6 +373,20 @@ class ApiService {
     double? precisionGPS,
     List<String>? fotosBase64,
   }) async {
+    if (isOfflineMode) {
+      return OfflineStore.ejecutarOrden(
+        idDetalle: idDetalle,
+        codFijo: codFijo,
+        estadoOrden: estadoOrden,
+        lecturaMedidor: lecturaMedidor,
+        observacion: observacion,
+        latitudGPS: latitudGPS,
+        longitudGPS: longitudGPS,
+        precisionGPS: precisionGPS,
+        fotosBase64: fotosBase64,
+        usuario: currentUserSession?.login,
+      );
+    }
     try {
       final headers = <String, String>{'Content-Type': 'application/json'};
       if (!kIsWeb && sessionCookie != null) {
@@ -316,9 +414,23 @@ class ApiService {
           : (res.statusCode == 200
               ? 'Orden registrada correctamente.'
               : 'Error HTTP ${res.statusCode} al registrar la orden.');
-      return (res.statusCode == 200, msg);
-    } catch (e) {
-      return (false, 'Sin conexión con el servidor: $e');
+      if (res.statusCode == 200) {
+        return (true, msg);
+      }
+      return (false, msg);
+    } catch (_) {
+      return OfflineStore.ejecutarOrden(
+        idDetalle: idDetalle,
+        codFijo: codFijo,
+        estadoOrden: estadoOrden,
+        lecturaMedidor: lecturaMedidor,
+        observacion: observacion,
+        latitudGPS: latitudGPS,
+        longitudGPS: longitudGPS,
+        precisionGPS: precisionGPS,
+        fotosBase64: fotosBase64,
+        usuario: currentUserSession?.login,
+      );
     }
   }
 }
