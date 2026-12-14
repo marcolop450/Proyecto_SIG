@@ -35,8 +35,9 @@ class _MapScreenState extends State<MapScreen> {
   double _simSpeedMult = 1.0;
   int _gpsSyncTicks = 0;
 
-  // Estilo de capa base (OSM confiable, Carto Voyager claro y Esri Satélite)
+  // Estilo de capa base (OSM confiable, OpenTopoMap, Carto Voyager, Esri Satélite, Lienzo Blanco)
   String _capaBase = 'osm';
+  bool _modo3D = false;
   LatLngBounds? _visibleBounds;
   bool _mostrarPuntosSuministro = true;
   bool _soloSeleccionado = false;
@@ -286,8 +287,10 @@ class _MapScreenState extends State<MapScreen> {
     switch (_capaBase) {
       case 'esri':
         return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-      case 'voyager':
-        return 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
+      case 'topo':
+        return 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png';
+      case 'street':
+        return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
       case 'osm':
       default:
         return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -329,7 +332,7 @@ class _MapScreenState extends State<MapScreen> {
                   const SizedBox(height: 14),
                   const Row(
                     children: [
-                      Icon(Icons.layers, size: 20, color: Color(0xFF2563EB)),
+                      Icon(Icons.layers, size: 20, color: Color(0xFF2E4636)),
                       SizedBox(width: 8),
                       Text(
                         'Capas del Mapa (Estilo Web)',
@@ -344,6 +347,48 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                   const Divider(height: 20),
 
+                  const Text(
+                    'Modo de Visualización',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2C2D2A)),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            setModalState(() => _modo3D = false);
+                            setState(() => _modo3D = false);
+                          },
+                          icon: const Icon(Icons.map_outlined, size: 16),
+                          label: const Text('Vista 2D', style: TextStyle(fontSize: 12)),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: !_modo3D ? const Color(0xFF2E4636) : Colors.white,
+                            foregroundColor: !_modo3D ? Colors.white : const Color(0xFF2C2D2A),
+                            side: BorderSide(color: !_modo3D ? const Color(0xFF2E4636) : const Color(0xFFDCD8CC)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            setModalState(() => _modo3D = true);
+                            setState(() => _modo3D = true);
+                          },
+                          icon: const Icon(Icons.view_in_ar, size: 16),
+                          label: const Text('Vista 3D', style: TextStyle(fontSize: 12)),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: _modo3D ? const Color(0xFF2E4636) : Colors.white,
+                            foregroundColor: _modo3D ? Colors.white : const Color(0xFF2C2D2A),
+                            side: BorderSide(color: _modo3D ? const Color(0xFF2E4636) : const Color(0xFFDCD8CC)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 20),
+
                   // Opción 1: Calles Urbano (OpenStreetMap)
                   _buildCapaRadio(
                     titulo: 'Calles Urbano (OpenStreetMap)',
@@ -353,21 +398,39 @@ class _MapScreenState extends State<MapScreen> {
                     setModalState: setModalState,
                   ),
 
-                  // Opción 2: Mapa Claro (Carto Voyager)
+                  // Opción 2: Topográfico (OpenTopoMap)
                   _buildCapaRadio(
-                    titulo: 'Mapa Claro (Carto Voyager)',
-                    subtitulo: 'Cartografía limpia de carga rápida',
-                    valor: 'voyager',
+                    titulo: 'Topográfico (OpenTopoMap)',
+                    subtitulo: 'Curvas de nivel y relieve territorial',
+                    valor: 'topo',
+                    icono: Icons.terrain,
+                    setModalState: setModalState,
+                  ),
+
+                  // Opción 3: Calles Claro (Esri Street - sin API Key)
+                  _buildCapaRadio(
+                    titulo: 'Calles Claro (Esri World Street)',
+                    subtitulo: 'Cartografía limpia de carga rápida sin API Key',
+                    valor: 'street',
                     icono: Icons.layers_outlined,
                     setModalState: setModalState,
                   ),
 
-                  // Opción 3: Satelital HD
+                  // Opción 4: Satelital HD
                   _buildCapaRadio(
                     titulo: 'Satélite HD (Esri World Imagery)',
                     subtitulo: 'Ortofoto aérea de alta resolución satelital',
                     valor: 'esri',
                     icono: Icons.satellite_alt,
+                    setModalState: setModalState,
+                  ),
+
+                  // Opción 5: Lienzo Blanco (Sin mapa base)
+                  _buildCapaRadio(
+                    titulo: 'Lienzo Blanco (Sin fondo)',
+                    subtitulo: 'Solo puntos y rutas sobre fondo blanco limpio',
+                    valor: 'blanco',
+                    icono: Icons.crop_square,
                     setModalState: setModalState,
                   ),
 
@@ -378,7 +441,7 @@ class _MapScreenState extends State<MapScreen> {
                     title: const Text('Mostrar Puntos de Suministro', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                     subtitle: const Text('Medidores de agua georreferenciados', style: TextStyle(fontSize: 11, color: Color(0xFF6B6E67))),
                     value: _mostrarPuntosSuministro,
-                    activeThumbColor: const Color(0xFF2563EB),
+                    activeThumbColor: const Color(0xFF2E4636),
                     contentPadding: EdgeInsets.zero,
                     onChanged: (val) {
                       setModalState(() => _mostrarPuntosSuministro = val);
@@ -391,7 +454,7 @@ class _MapScreenState extends State<MapScreen> {
                       title: const Text('Aislar solo predio seleccionado', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                       subtitle: const Text('Oculta los demás puntos para máxima claridad', style: TextStyle(fontSize: 11, color: Color(0xFF6B6E67))),
                       value: _soloSeleccionado,
-                      activeThumbColor: const Color(0xFF2563EB),
+                      activeThumbColor: const Color(0xFF2E4636),
                       contentPadding: EdgeInsets.zero,
                       onChanged: (val) {
                         setModalState(() => _soloSeleccionado = val);
@@ -406,7 +469,7 @@ class _MapScreenState extends State<MapScreen> {
                     child: ElevatedButton(
                       onPressed: () => Navigator.pop(ctx),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: const Color(0xFF2E4636),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -444,13 +507,13 @@ class _MapScreenState extends State<MapScreen> {
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF2563EB).withValues(alpha: 0.08) : Colors.transparent,
+          color: selected ? const Color(0xFF2E4636).withValues(alpha: 0.08) : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: selected ? const Color(0xFF2563EB) : const Color(0xFFE5E2D8)),
+          border: Border.all(color: selected ? const Color(0xFF2E4636) : const Color(0xFFE5E2D8)),
         ),
         child: Row(
           children: [
-            Icon(icono, color: selected ? const Color(0xFF2563EB) : const Color(0xFF6B6E67), size: 22),
+            Icon(icono, color: selected ? const Color(0xFF2E4636) : const Color(0xFF6B6E67), size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -461,7 +524,7 @@ class _MapScreenState extends State<MapScreen> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-                      color: selected ? const Color(0xFF2563EB) : const Color(0xFF2C2D2A),
+                      color: selected ? const Color(0xFF2E4636) : const Color(0xFF2C2D2A),
                     ),
                   ),
                   Text(subtitulo, style: const TextStyle(fontSize: 10, color: Color(0xFF6B6E67))),
@@ -469,7 +532,7 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
             if (selected)
-              const Icon(Icons.check_circle, color: Color(0xFF2563EB), size: 18)
+              const Icon(Icons.check_circle, color: Color(0xFF2E4636), size: 18)
             else
               const Icon(Icons.radio_button_unchecked, color: Color(0xFFC9C5B9), size: 18),
           ],
@@ -666,17 +729,35 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
+  void _seleccionarPuntoPorToque(LatLng tapLatLng) {
+    if (!_mostrarPuntosSuministro || _estadoSeleccionado == 4 || _soloSeleccionado) return;
+    Inmueble? best;
+    double bestDist = 35.0; // metros máximos de tolerancia al toque
+    for (final item in _inmuebles) {
+      if (_estadoSeleccionado != 0 && item.estado != _estadoSeleccionado) continue;
+      if (item.latitud == null || item.longitud == null) continue;
+      final d = _haversineM(tapLatLng, LatLng(item.latitud!, item.longitud!));
+      if (d < bestDist) {
+        bestDist = d;
+        best = item;
+      }
+    }
+    if (best != null) {
+      _mostrarFichaTecnica(best);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Determinar marcadores a mostrar
+    // Determinar marcadores y círculos (todos los puntos filtrados sin recorte de 450)
     final List<Marker> markers = [];
+    final List<CircleMarker> circlePoints = [];
 
     final target = _selectedItem;
     final bool hasTarget = target != null && target.latitud != null && target.longitud != null;
 
     if (_mostrarPuntosSuministro && _estadoSeleccionado != 4) {
       if (!_soloSeleccionado) {
-        int addedCount = 0;
         for (final item in _inmuebles) {
           if (_estadoSeleccionado != 0 && item.estado != _estadoSeleccionado) continue;
 
@@ -692,32 +773,26 @@ class _MapScreenState extends State<MapScreen> {
             continue;
           }
 
-          markers.add(
-            Marker(
+          final Color pointColor = item.estado == 2
+              ? const Color(0xFFC27D38)
+              : item.estado == 3
+                  ? const Color(0xFFB84A39)
+                  : item.estado == 4
+                      ? const Color(0xFF7C3AED)
+                      : item.estado == 5
+                          ? const Color(0xFF4F524C)
+                          : const Color(0xFF5E7A4A);
+
+          circlePoints.add(
+            CircleMarker(
               point: LatLng(item.latitud!, item.longitud!),
-              width: 16,
-              height: 16,
-              child: GestureDetector(
-                onTap: () => _mostrarFichaTecnica(item),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: item.estado == 2
-                        ? const Color(0xFFC27D38)
-                        : item.estado == 3
-                            ? const Color(0xFFB84A39)
-                            : const Color(0xFF5E7A4A),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.2),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black26, blurRadius: 2),
-                    ],
-                  ),
-                ),
-              ),
+              radius: 5.5,
+              useRadiusInMeter: false,
+              color: pointColor,
+              borderColor: Colors.white,
+              borderStrokeWidth: 1.2,
             ),
           );
-          addedCount++;
-          if (addedCount >= 450) break;
         }
       }
     }
@@ -725,7 +800,7 @@ class _MapScreenState extends State<MapScreen> {
     // PUNTOS DE RUTA ASIGNADA NUMERADOS (#1, #2, ...) SOLO EN MODO "MI RUTA"
     final Color routeColor = (ApiService.isReconectador && !ApiService.isCortador)
         ? const Color(0xFF7C3AED)
-        : const Color(0xFF1D4ED8);
+        : const Color(0xFF1F382B);
     final bool verMiRuta = _estadoSeleccionado == 4 && _miRuta.isNotEmpty;
     final simState = _estadoSimulacionActual();
 
@@ -799,9 +874,9 @@ class _MapScreenState extends State<MapScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1E293B), // Dark slate
+                    color: const Color(0xFF24382B), // Dark slate
                     borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+                    border: Border.all(color: const Color(0xFFE2DFD6), width: 1),
                     boxShadow: const [
                       BoxShadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 2)),
                     ],
@@ -863,14 +938,48 @@ class _MapScreenState extends State<MapScreen> {
       appBar: AppBar(
         title: Text(
           _selectedItem != null ? 'Ubicación de Predio' : 'Visor Cartográfico',
-          style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
+          style: const TextStyle(color: Color(0xFF2C2D2A), fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF0F172A),
+        foregroundColor: const Color(0xFF2C2D2A),
         actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: InkWell(
+              onTap: () => setState(() => _modo3D = !_modo3D),
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _modo3D ? const Color(0xFF2E4636) : const Color(0xFFF5F3EC),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: _modo3D ? const Color(0xFF2E4636) : const Color(0xFFC89D3C)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _modo3D ? Icons.view_in_ar : Icons.map_outlined,
+                      size: 15,
+                      color: _modo3D ? Colors.white : const Color(0xFF2E4636),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _modo3D ? '3D' : '2D',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: _modo3D ? Colors.white : const Color(0xFF2E4636),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.layers_outlined),
-            tooltip: 'Cambiar capa / estilo de mapa',
+            tooltip: 'Cambiar capa / modo 2D-3D',
             onPressed: _abrirSelectorCapas,
           ),
           IconButton(
@@ -882,46 +991,63 @@ class _MapScreenState extends State<MapScreen> {
       ),
       body: Stack(
         children: [
-          FlutterMap(
-            mapController: _mapController,
-            options: MapOptions(
-              initialCenter: _center,
-              initialZoom: _selectedItem != null ? 17.5 : 14.5,
-              minZoom: 10,
-              maxZoom: 19,
-              onMapEvent: (event) {
-                if (event is MapEventMoveEnd || event is MapEventScrollWheelZoom) {
-                  setState(() {
-                    _visibleBounds = event.camera.visibleBounds;
-                  });
-                }
-              },
-            ),
-            children: [
-              TileLayer(
-                key: ValueKey(_capaBase),
-                urlTemplate: _getUrlTemplate(),
-                userAgentPackageName: 'com.uagrm.hidroredsig',
-                maxZoom: 19,
-              ),
-              if (verMiRuta && _rutaVialCoords.length >= 2)
-                PolylineLayer(
-                  polylines: [
-                    Polyline(
-                      points: _rutaVialCoords,
-                      color: routeColor.withValues(alpha: 0.78),
-                      strokeWidth: 4.5,
-                    ),
-                    if (simState.trail.length >= 2)
-                      Polyline(
-                        points: simState.trail,
-                        color: const Color(0xFF10B981),
-                        strokeWidth: 5.5,
-                      ),
-                  ],
+          Container(
+            color: _capaBase == 'blanco' ? Colors.white : const Color(0xFFF5F3EC),
+            child: Transform(
+              alignment: FractionalOffset.center,
+              transform: _modo3D
+                  ? (Matrix4.identity()
+                    ..setEntry(3, 2, 0.0011)
+                    ..rotateX(-0.46))
+                  : Matrix4.identity(),
+              child: FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: _center,
+                  initialZoom: _selectedItem != null ? 17.5 : 14.5,
+                  minZoom: 10,
+                  maxZoom: 19,
+                  backgroundColor: _capaBase == 'blanco' ? Colors.white : const Color(0xFFE5E2D8),
+                  onTap: (_, latLng) => _seleccionarPuntoPorToque(latLng),
+                  onMapEvent: (event) {
+                    if (event is MapEventMoveEnd || event is MapEventScrollWheelZoom) {
+                      setState(() {
+                        _visibleBounds = event.camera.visibleBounds;
+                      });
+                    }
+                  },
                 ),
-              MarkerLayer(markers: markers),
-            ],
+                children: [
+                  if (_capaBase != 'blanco')
+                    TileLayer(
+                      key: ValueKey(_capaBase),
+                      urlTemplate: _getUrlTemplate(),
+                      userAgentPackageName: 'com.uagrm.hidroredsig',
+                      maxZoom: 19,
+                      maxNativeZoom: _capaBase == 'topo' ? 17 : 18,
+                    ),
+                  if (circlePoints.isNotEmpty)
+                    CircleLayer(circles: circlePoints),
+                  if (verMiRuta && _rutaVialCoords.length >= 2)
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(
+                          points: _rutaVialCoords,
+                          color: routeColor.withValues(alpha: 0.78),
+                          strokeWidth: 4.5,
+                        ),
+                        if (simState.trail.length >= 2)
+                          Polyline(
+                            points: simState.trail,
+                            color: const Color(0xFF10B981),
+                            strokeWidth: 5.5,
+                          ),
+                      ],
+                    ),
+                  MarkerLayer(markers: markers),
+                ],
+              ),
+            ),
           ),
 
           // Barra Superior de Filtros
@@ -967,7 +1093,7 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                     const SizedBox(width: 6),
                   ],
-                  _buildFiltroChip('Todos', 0, const Color(0xFF2563EB)),
+                  _buildFiltroChip('Todos', 0, const Color(0xFF2E4636)),
                   const SizedBox(width: 6),
                   _buildFiltroChip('Normal', 1, const Color(0xFF5E7A4A)),
                   const SizedBox(width: 6),
@@ -1021,15 +1147,20 @@ class _MapScreenState extends State<MapScreen> {
                   Icon(
                     _capaBase == 'esri'
                         ? Icons.satellite_alt
-                        : (_capaBase == 'voyager' ? Icons.layers_outlined : Icons.map),
+                        : (_capaBase == 'street' ? Icons.layers_outlined : Icons.map),
                     color: Colors.white,
                     size: 13,
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    _capaBase == 'esri'
-                        ? 'Satélite HD'
-                        : (_capaBase == 'voyager' ? 'Mapa Claro (Carto Voyager)' : 'OpenStreetMap'),
+                    (_modo3D ? 'Vista 3D · ' : 'Vista 2D · ') +
+                        (_capaBase == 'esri'
+                            ? 'Satélite HD'
+                            : (_capaBase == 'topo'
+                                ? 'OpenTopoMap'
+                                : (_capaBase == 'street'
+                                    ? 'Esri Street'
+                                    : (_capaBase == 'blanco' ? 'Lienzo Blanco' : 'OpenStreetMap')))),
                     style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w500),
                   ),
                 ],
@@ -1070,7 +1201,7 @@ class _MapScreenState extends State<MapScreen> {
                 decoration: BoxDecoration(
                   color: const Color(0xFF111827).withValues(alpha: 0.94),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF2563EB), width: 1.5),
+                  border: Border.all(color: const Color(0xFF2E4636), width: 1.5),
                   boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 3))],
                 ),
                 child: Row(
@@ -1079,7 +1210,7 @@ class _MapScreenState extends State<MapScreen> {
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                       style: IconButton.styleFrom(
-                        backgroundColor: _simPlaying ? const Color(0xFFD97706) : const Color(0xFF2563EB),
+                        backgroundColor: _simPlaying ? const Color(0xFFD97706) : const Color(0xFF2E4636),
                         foregroundColor: Colors.white,
                       ),
                       tooltip: _simPlaying ? 'Pausar simulación' : 'Simular recorrido',
@@ -1197,7 +1328,7 @@ class _MapScreenState extends State<MapScreen> {
                               icon: const Icon(Icons.info_outline, size: 14),
                               label: const Text('Ficha Detallada', style: TextStyle(fontSize: 11)),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF2563EB),
+                                backgroundColor: const Color(0xFF2E4636),
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
@@ -1206,7 +1337,7 @@ class _MapScreenState extends State<MapScreen> {
                           ),
                           const SizedBox(width: 8),
                           IconButton(
-                            icon: const Icon(Icons.my_location, size: 20, color: Color(0xFF2563EB)),
+                            icon: const Icon(Icons.my_location, size: 20, color: Color(0xFF2E4636)),
                             tooltip: 'Re-centrar en este lote',
                             onPressed: () {
                               if (_selectedItem!.latitud != null && _selectedItem!.longitud != null) {
@@ -1245,7 +1376,7 @@ class _MapScreenState extends State<MapScreen> {
                 // Botón selector de estilo de mapa (Igual a la Web)
                 FloatingActionButton.small(
                   heroTag: 'btnLayers',
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: const Color(0xFF2E4636),
                   foregroundColor: Colors.white,
                   tooltip: 'Cambiar estilo de mapa',
                   onPressed: _abrirSelectorCapas,
@@ -1275,7 +1406,7 @@ class _MapScreenState extends State<MapScreen> {
                 FloatingActionButton.small(
                   heroTag: 'btnReset',
                   backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF2563EB),
+                  foregroundColor: const Color(0xFF2E4636),
                   onPressed: () {
                     _mapController.move(const LatLng(-16.377, -60.963), 14.5);
                   },

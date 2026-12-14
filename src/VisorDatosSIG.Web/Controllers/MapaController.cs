@@ -15,12 +15,13 @@ public class MapaController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? texto, string? uv, string? mza, string? lote)
+    public async Task<IActionResult> Index(string? texto, string? uv, string? mza, string? lote, string? modo)
     {
         ViewBag.Texto = texto;
         ViewBag.UV = uv;
         ViewBag.Mza = mza;
         ViewBag.Lote = lote;
+        ViewBag.ModoInicial = string.Equals(modo, "3d", StringComparison.OrdinalIgnoreCase) ? "3D" : "2D";
 
         var filtros = await _geoDataService.ObtenerFiltrosDisponiblesAsync(uv);
         ViewBag.ListaUV = filtros.ListaUV;

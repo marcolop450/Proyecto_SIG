@@ -177,22 +177,35 @@ public class GeoDataService : IGeoDataService
         string? uvNormal = string.IsNullOrWhiteSpace(uv) ? null : uv.Trim();
 
         const string sqlUV = @"
-            SELECT DISTINCT LTRIM(RTRIM(m.UV)) AS UV 
-            FROM dbo.Manzanas m
-            WHERE m.UV IS NOT NULL AND LTRIM(RTRIM(m.UV)) <> '' 
-            ORDER BY UV;";
+            SELECT DISTINCT CleanUV AS UV FROM (
+                SELECT NULLIF(LTRIM(RTRIM(REPLACE(REPLACE(m.UV, CHAR(13), ''), CHAR(10), ''))), '') AS CleanUV
+                FROM dbo.Manzanas m
+                UNION
+                SELECT N'UV ' + PARSENAME(c.CodF_SIG, 3) AS CleanUV
+                FROM dbo.CodigosFijos c
+                WHERE c.IdLote IS NULL AND c.CodF_SIG IS NOT NULL AND PARSENAME(c.CodF_SIG, 3) IS NOT NULL
+            ) t
+            WHERE CleanUV IS NOT NULL
+            ORDER BY CleanUV;";
 
         const string sqlMZA = @"
-            SELECT DISTINCT LTRIM(RTRIM(m.MZA)) AS MZA 
-            FROM dbo.Manzanas m
-            WHERE m.MZA IS NOT NULL AND LTRIM(RTRIM(m.MZA)) <> ''
-              AND (@UV IS NULL OR m.UV = @UV OR m.UV LIKE '%' + @UV + '%')
-            ORDER BY MZA;";
+            SELECT DISTINCT CleanMZA AS MZA FROM (
+                SELECT NULLIF(LTRIM(RTRIM(REPLACE(REPLACE(m.MZA, CHAR(13), ''), CHAR(10), ''))), '') AS CleanMZA
+                FROM dbo.Manzanas m
+                WHERE @UV IS NULL OR m.UV = @UV OR m.UV LIKE '%' + @UV + '%'
+                UNION
+                SELECT N'Mz. ' + PARSENAME(c.CodF_SIG, 2) AS CleanMZA
+                FROM dbo.CodigosFijos c
+                WHERE c.IdLote IS NULL AND c.CodF_SIG IS NOT NULL AND PARSENAME(c.CodF_SIG, 2) IS NOT NULL
+                  AND (@UV IS NULL OR (N'UV ' + PARSENAME(c.CodF_SIG, 3)) = @UV OR (N'UV ' + PARSENAME(c.CodF_SIG, 3)) LIKE '%' + @UV + '%')
+            ) t
+            WHERE CleanMZA IS NOT NULL
+            ORDER BY CleanMZA;";
 
         const string sqlLotes = @"
-            SELECT DISTINCT TOP 200 LTRIM(RTRIM(l.NroLote)) AS NroLote 
+            SELECT DISTINCT TOP 200 NULLIF(LTRIM(RTRIM(REPLACE(REPLACE(l.NroLote, CHAR(13), ''), CHAR(10), ''))), '') AS NroLote 
             FROM dbo.Lotes l
-            WHERE l.NroLote IS NOT NULL AND LTRIM(RTRIM(l.NroLote)) <> '' 
+            WHERE NULLIF(LTRIM(RTRIM(REPLACE(REPLACE(l.NroLote, CHAR(13), ''), CHAR(10), ''))), '') IS NOT NULL
             ORDER BY NroLote;";
 
         var uvs = (await conn.QueryAsync<string>(sqlUV)).ToList();

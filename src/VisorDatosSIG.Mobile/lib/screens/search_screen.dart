@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/inmueble.dart';
@@ -23,6 +24,8 @@ class _SearchScreenState extends State<SearchScreen> {
   late String _tipoPredio;
   List<Inmueble> _resultados = [];
   bool _loading = false;
+  int _searchSeq = 0;
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -36,17 +39,19 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _ejecutarBusqueda() async {
+    final int reqId = ++_searchSeq;
     setState(() => _loading = true);
     final items = await ApiService.buscarInmuebles(
       texto: _searchController.text.trim(),
       tipoPredio: _tipoPredio,
     );
-    if (mounted) {
+    if (mounted && reqId == _searchSeq) {
       setState(() {
         _resultados = items;
         _loading = false;
@@ -133,7 +138,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     // Datos Catastrales
                     const Text(
                       'Ubicación Catastral',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2E4636)),
                     ),
                     const SizedBox(height: 6),
                     _buildRowFicha('Unidad Vecinal (UV):', item.uv),
@@ -146,7 +151,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     // Datos de Suministro
                     const Text(
                       'Estado Operativo de Suministro',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2E4636)),
                     ),
                     const SizedBox(height: 6),
                     _buildRowFicha('Código de Abonado:', item.codFijo != null ? '${item.codFijo}' : 'No asignado'),
@@ -159,7 +164,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     // Coordenadas
                     const Text(
                       'Georreferenciación (SRID 4326)',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2E4636)),
                     ),
                     const SizedBox(height: 6),
                     _buildRowFicha(
@@ -182,12 +187,12 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.lock_outline, size: 16, color: Color(0xFF475569)),
+                            Icon(Icons.lock_outline, size: 16, color: Color(0xFF4F524C)),
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Modo Consulta (Solo Lectura): Su perfil no tiene autorización para modificar estados de suministro.',
-                                style: TextStyle(fontSize: 11, color: Color(0xFF475569)),
+                                style: TextStyle(fontSize: 11, color: Color(0xFF4F524C)),
                               ),
                             ),
                           ],
@@ -217,7 +222,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               icon: const Icon(Icons.pin_drop, size: 16),
                               label: const Text('Ver en Mapa'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF2563EB),
+                                backgroundColor: const Color(0xFF2E4636),
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -235,8 +240,8 @@ class _SearchScreenState extends State<SearchScreen> {
                               icon: const Icon(Icons.edit_note, size: 16),
                               label: const Text('Actualizar Estado'),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF1E40AF),
-                                side: const BorderSide(color: Color(0xFF1E40AF)),
+                                foregroundColor: const Color(0xFF1F382B),
+                                side: const BorderSide(color: Color(0xFF1F382B)),
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                               ),
@@ -329,7 +334,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             messenger.showSnackBar(
                               SnackBar(
                                 content: Text('Estado de suministro Cód. ${item.codFijo} actualizado con éxito.'),
-                                backgroundColor: const Color(0xFF2563EB),
+                                backgroundColor: const Color(0xFF2E4636),
                               ),
                             );
                             onUpdated();
@@ -343,7 +348,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           }
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: const Color(0xFF2E4636),
                     foregroundColor: Colors.white,
                   ),
                   child: procesando
@@ -422,7 +427,7 @@ class _SearchScreenState extends State<SearchScreen> {
       backgroundColor: const Color(0xFFFFFFFF),
       appBar: AppBar(
         title: const Text('Consultas Temáticas'),
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: const Color(0xFF2E4636),
         foregroundColor: Colors.white,
       ),
       body: Column(
@@ -438,11 +443,16 @@ class _SearchScreenState extends State<SearchScreen> {
                   decoration: InputDecoration(
                     hintText: 'Buscar por Cód. Fijo, Titular, UV, Manzana o Lote...',
                     hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF8C9086)),
-                    prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF2563EB)),
+                    prefixIcon: IconButton(
+                      icon: const Icon(Icons.search, size: 20, color: Color(0xFF2E4636)),
+                      tooltip: 'Buscar',
+                      onPressed: _ejecutarBusqueda,
+                    ),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear, size: 18),
                             onPressed: () {
+                              _debounce?.cancel();
                               _searchController.clear();
                               _ejecutarBusqueda();
                             },
@@ -452,7 +462,15 @@ class _SearchScreenState extends State<SearchScreen> {
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
                   ),
                   style: const TextStyle(fontSize: 13),
-                  onSubmitted: (_) => _ejecutarBusqueda(),
+                  onChanged: (_) {
+                    setState(() {});
+                    _debounce?.cancel();
+                    _debounce = Timer(const Duration(milliseconds: 380), _ejecutarBusqueda);
+                  },
+                  onSubmitted: (_) {
+                    _debounce?.cancel();
+                    _ejecutarBusqueda();
+                  },
                 ),
                 const SizedBox(height: 8),
                 SingleChildScrollView(
@@ -478,7 +496,7 @@ class _SearchScreenState extends State<SearchScreen> {
           // Contador de Registros
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: const Color(0xFFF8FAFC),
+            color: const Color(0xFFF5F3EC),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -490,7 +508,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   const SizedBox(
                     width: 14,
                     height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB)),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2E4636)),
                   ),
               ],
             ),
@@ -538,14 +556,14 @@ class _SearchScreenState extends State<SearchScreen> {
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
                                     color: tieneMedidor
-                                        ? const Color(0xFF2563EB).withValues(alpha: 0.1)
+                                        ? const Color(0xFF2E4636).withValues(alpha: 0.1)
                                         : const Color(0xFF6B7280).withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Icon(
                                     tieneMedidor ? Icons.water_drop_outlined : Icons.crop_landscape,
                                     size: 20,
-                                    color: tieneMedidor ? const Color(0xFF2563EB) : const Color(0xFF6B7280),
+                                    color: tieneMedidor ? const Color(0xFF2E4636) : const Color(0xFF6B7280),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -605,11 +623,11 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       ),
       selected: selected,
-      selectedColor: const Color(0xFF2563EB),
-      backgroundColor: const Color(0xFFF8FAFC),
+      selectedColor: const Color(0xFF2E4636),
+      backgroundColor: const Color(0xFFF5F3EC),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(4),
-        side: BorderSide(color: selected ? const Color(0xFF2563EB) : const Color(0xFFDCD8CC)),
+        side: BorderSide(color: selected ? const Color(0xFF2E4636) : const Color(0xFFDCD8CC)),
       ),
       onSelected: (s) {
         if (s) {

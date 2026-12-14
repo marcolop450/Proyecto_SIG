@@ -9,7 +9,7 @@
             width: 100%;
             height: 100%;
             position: relative;
-            background-color: #F8FAFC;
+            background-color: #FAF9F5;
         }
 
         .maplibregl-canvas {
@@ -17,9 +17,9 @@
         }
 
         .btn-view-mode.active {
-            background-color: #2563EB !important;
+            background-color: #2E4636 !important;
             color: #FFFFFF !important;
-            border-color: #2563EB !important;
+            border-color: #2E4636 !important;
         }
 
         .badge-dot {
@@ -32,7 +32,7 @@
 
         .visor-3d-shell {
             min-height: calc(100vh - 65px);
-            background: #F8FAFC;
+            background: #FAF9F5;
         }
 
         .visor-3d-sidebar {
@@ -67,7 +67,7 @@
 <div class="d-flex flex-column flex-lg-row w-100 position-relative visor-3d-shell">
     <!-- Barra colapsable en móvil (< 992px) -->
     <div class="d-flex d-lg-none justify-content-between align-items-center px-3 py-2 bg-white border-bottom shadow-sm">
-        <span class="fw-bold small" style="color: #2563EB;">
+        <span class="fw-bold small" style="color: #2E4636;">
             <i class="bi bi-box me-1"></i> Mapa catastral 3D
         </span>
         <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#collapseMapa3DPanel" aria-expanded="false" aria-controls="collapseMapa3DPanel">
@@ -78,8 +78,8 @@
     <!-- Panel Lateral Izquierdo Responsivo -->
     <aside id="collapseMapa3DPanel" class="collapse d-lg-flex flex-column border-end shadow-sm visor-3d-sidebar">
         <!-- Cabecera del Panel -->
-        <div class="p-3 border-bottom d-none d-lg-block" style="background: #F8FAFC;">
-            <div class="fw-bold small text-uppercase" style="color: #2563EB; letter-spacing: 0.5px;">
+        <div class="p-3 border-bottom d-none d-lg-block" style="background: #FAF9F5;">
+            <div class="fw-bold small text-uppercase" style="color: #2E4636; letter-spacing: 0.5px;">
                 <i class="bi bi-box me-1"></i> VISUALIZACIÓN WEBGL
             </div>
             <h5 class="fw-bold text-dark mb-1" style="font-size: 1.1rem;">Mapa catastral 3D</h5>
@@ -93,8 +93,8 @@
             <div class="mb-3">
                 <label for="txtBuscar3D" class="form-label small fw-bold text-muted mb-1">Buscar código fijo o titular</label>
                 <div class="input-group input-group-sm">
-                    <input type="text" id="txtBuscar3D" class="form-control" placeholder="Ej. 4936, 1702 o apellido..." style="border-color: #CBD5E1;" />
-                    <button class="btn text-white" type="button" style="background-color: #2563EB;" onclick="buscarEnVisor3D()" title="Buscar y centrar">
+                    <input type="text" id="txtBuscar3D" class="form-control" placeholder="Ej. 4936, 1702 o apellido..." style="border-color: #DFDBD1;" />
+                    <button class="btn text-white" type="button" style="background-color: #2E4636;" onclick="buscarEnVisor3D()" title="Buscar y centrar">
                         <i class="bi bi-search"></i>
                     </button>
                 </div>
@@ -115,7 +115,7 @@
             <!-- Selector Mapa de Fondo -->
             <div class="mb-3">
                 <label for="selFondoMapa" class="form-label small fw-bold text-muted mb-1">Mapa de fondo</label>
-                <select id="selFondoMapa" class="form-select form-select-sm" style="background: #F8FAFC; border-color: #CBD5E1;" onchange="cambiarFondoMapa(this.value)">
+                <select id="selFondoMapa" class="form-select form-select-sm" style="background: #FAF9F5; border-color: #DFDBD1;" onchange="cambiarFondoMapa(this.value)">
                     <option value="osm" selected>OpenStreetMap</option>
                     <option value="google_streets">Google Maps (Calles)</option>
                     <option value="google_sat">Google Maps (Híbrido Satélite)</option>
@@ -129,7 +129,7 @@
             <!-- Filtro Estado del Código Fijo -->
             <div class="mb-3">
                 <label for="selFiltroEstado3D" class="form-label small fw-bold text-muted mb-1">Estado del Código Fijo</label>
-                <select id="selFiltroEstado3D" class="form-select form-select-sm" style="background: #F8FAFC; border-color: #CBD5E1;" onchange="filtrarCodigosFijos3D(this.value)">
+                <select id="selFiltroEstado3D" class="form-select form-select-sm" style="background: #FAF9F5; border-color: #DFDBD1;" onchange="filtrarCodigosFijos3D(this.value)">
                     <option value="0" selected>Todos los estados</option>
                     <option value="1">1 - Normal (Regular)</option>
                     <option value="2">2 - Para corte (Mora)</option>
@@ -148,7 +148,7 @@
                 <div class="form-check mb-2">
                     <input class="form-check-input" type="checkbox" id="chk3DCodigosFijos" checked onchange="toggleCapa3D('codigos_fijos', this.checked)" />
                     <label class="form-check-label small" for="chk3DCodigosFijos">
-                        <span class="badge-dot" style="background: #2563EB;"></span> Códigos fijos
+                        <span class="badge-dot" style="background: #2E4636;"></span> Códigos fijos
                     </label>
                 </div>
                 <div class="form-check mb-2">
@@ -166,7 +166,7 @@
                 <div class="form-check mb-2">
                     <input class="form-check-input" type="checkbox" id="chk3DVias" checked onchange="toggleCapa3D('vias', this.checked)" />
                     <label class="form-check-label small" for="chk3DVias">
-                        <span class="badge-dot" style="background: #475569;"></span> Vías
+                        <span class="badge-dot" style="background: #4F524C;"></span> Vías
                     </label>
                 </div>
                 <div class="form-check mb-3">
@@ -214,7 +214,7 @@
         <div id="mapLibre" style="width: 100%; height: 100%;"></div>
 
         <!-- Indicador de Zoom y Escala Métrica -->
-        <div class="position-absolute shadow-sm px-2 py-1 bg-white border rounded small fw-semibold font-monospace" style="bottom: 30px; left: 14px; z-index: 10; font-size: 0.76rem; color: #1E293B;">
+        <div class="position-absolute shadow-sm px-2 py-1 bg-white border rounded small fw-semibold font-monospace" style="bottom: 30px; left: 14px; z-index: 10; font-size: 0.76rem; color: #24382B;">
             <span id="lblZoomLevel">Zoom: 14.4</span> | Escala: 300 m
         </div>
 
@@ -414,7 +414,7 @@
                     type: 'line',
                     source: 'src-vias',
                     paint: {
-                        'line-color': '#475569',
+                        'line-color': '#4F524C',
                         'line-width': 2.4,
                         'line-opacity': 0.9
                     }

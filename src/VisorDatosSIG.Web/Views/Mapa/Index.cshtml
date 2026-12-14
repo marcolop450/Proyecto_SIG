@@ -1,25 +1,82 @@
 @{
-    ViewData["Title"] = "Visor Cartográfico";
+    var modoInicial = (ViewBag.ModoInicial as string) ?? "2D";
+    ViewData["Title"] = modoInicial == "3D" ? "Visor Cartográfico WebGL (3D)" : "Visor Cartográfico";
     var listaMza = ViewBag.ListaMZA as List<string> ?? new List<string>();
     var listaLotes = ViewBag.ListaLotes as List<string> ?? new List<string>();
     var listaUv = ViewBag.ListaUV as List<string> ?? new List<string>();
 }
 
-<style>
-    #mapContainer, .leaflet-container {
-        background-color: #FFFFFF !important;
-    }
-</style>
+@section Styles {
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" />
+    <style>
+        #mapContainer, .maplibregl-map {
+            background-color: #FFFFFF !important;
+            width: 100%;
+            height: 100%;
+        }
+
+        .maplibregl-canvas {
+            outline: none;
+        }
+
+        .btn-view-mode.active {
+            background-color: #2E4636 !important;
+            color: #FFFFFF !important;
+            border-color: #2E4636 !important;
+        }
+
+        .map-zoom-general-btn {
+            left: 52px;
+        }
+
+        @@media (max-width: 768px) {
+            .map-zoom-general-btn {
+                left: 175px;
+            }
+        }
+    </style>
+}
 
 <div class="map-full-viewport position-relative">
-    <!-- Panel Lateral Izquierdo de Filtros, Capas y Resultados (Estilo Oficial) -->
+    <!-- Panel Lateral Izquierdo Completo (2D + 3D WebGL Unificado) -->
     <aside id="mapSidebar">
+        <!-- Sección 0: Modo de Visualización 2D / 3D WebGL -->
+        <div class="p-3 border-bottom" style="background: #FAF9F5;">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-bold small text-uppercase" style="color: #2E4636; letter-spacing: 0.5px;">
+                    <i class="bi bi-box me-1"></i> Visualización WebGL
+                </span>
+                <span class="badge font-monospace" id="badgeModoActivo" style="background: #E8EFEA; color: #1F382B; border: 1px solid #C5D5CA;">
+                    @(modoInicial)
+                </span>
+            </div>
+            <div class="btn-group w-100 mb-2" role="group" aria-label="Modo de visualización">
+                <button type="button" id="btnModo2D" class="btn btn-sm btn-outline-secondary btn-view-mode @(modoInicial == "2D" ? "active" : "")" onclick="setModoVisualizacion('2D')">
+                    <i class="bi bi-map me-1"></i> Vista 2D
+                </button>
+                <button type="button" id="btnModo3D" class="btn btn-sm btn-outline-secondary btn-view-mode @(modoInicial == "3D" ? "active" : "")" onclick="setModoVisualizacion('3D')">
+                    <i class="bi bi-box me-1"></i> Vista 3D
+                </button>
+            </div>
+            <div class="d-flex gap-2 mb-1">
+                <button type="button" class="btn btn-sm btn-light border flex-fill py-1" style="font-size: 0.76rem;" onclick="setInclinacionCamara(60)">
+                    <i class="bi bi-aspect-ratio me-1 text-primary"></i> Inclinada (60°)
+                </button>
+                <button type="button" class="btn btn-sm btn-light border flex-fill py-1" style="font-size: 0.76rem;" onclick="setInclinacionCamara(0)">
+                    <i class="bi bi-grid-3x3 me-1 text-primary"></i> Superior (0°)
+                </button>
+            </div>
+            <div class="text-muted" style="font-size: 0.71rem; line-height: 1.3;">
+                Clic derecho y arrastre para inclinar/rotar en 3D. Rueda para zoom.
+            </div>
+        </div>
+
         <!-- Sección 1: Filtros de Búsqueda -->
-        <div class="p-3 border-bottom" style="background: #FAFAFA;">
+        <div class="p-3 border-bottom" style="background: #FFFFFF;">
             <!-- Selector Manzanas -->
             <div class="mb-2">
                 <label for="selFiltroMza" class="form-label small fw-bold text-muted mb-1">Manzanas</label>
-                <select id="selFiltroMza" class="form-select form-select-sm" style="background: #FFFFFF; border-color: #CBD5E1;">
+                <select id="selFiltroMza" class="form-select form-select-sm" style="background: #FFFFFF; border-color: #DFDBD1;" onchange="ejecutarFiltroLateral()">
                     <option value="">Todas las Manzanas</option>
                     @foreach (var mza in listaMza)
                     {
@@ -31,7 +88,7 @@
             <!-- Selector Lote -->
             <div class="mb-2">
                 <label for="selFiltroLote" class="form-label small fw-bold text-muted mb-1">Lote</label>
-                <input type="text" id="selFiltroLote" list="dlLotesMapa" class="form-control form-control-sm" placeholder="Todos los Lotes" style="background: #FFFFFF; border-color: #CBD5E1;" autocomplete="off" />
+                <input type="text" id="selFiltroLote" list="dlLotesMapa" class="form-control form-control-sm" placeholder="Todos los Lotes" style="background: #FFFFFF; border-color: #DFDBD1;" autocomplete="off" />
                 <datalist id="dlLotesMapa">
                     <option value="">Todos los Lotes</option>
                     @foreach (var lote in listaLotes)
@@ -44,10 +101,10 @@
             <!-- Buscador Rápido de Código o Titular -->
             <div class="mb-2">
                 <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-white border-end-0" style="border-color: #CBD5E1;">
+                    <span class="input-group-text bg-white border-end-0" style="border-color: #DFDBD1;">
                         <i class="bi bi-search text-muted"></i>
                     </span>
-                    <input type="text" id="txtBusquedaPredio" class="form-control border-start-0" placeholder="Buscar por código, titular o lote..." style="border-color: #CBD5E1;" />
+                    <input type="text" id="txtBusquedaPredio" class="form-control border-start-0" placeholder="Buscar por código, titular o lote..." style="border-color: #DFDBD1;" />
                 </div>
             </div>
 
@@ -64,17 +121,19 @@
         </div>
 
         <!-- Sección 2: Capas del Mapa -->
-        <div class="p-3 border-bottom">
+        <div class="p-3 border-bottom" style="background: #FAF9F5;">
             <div class="fw-bold small text-muted text-uppercase mb-2" style="letter-spacing: 0.5px;">
                 <i class="bi bi-layers me-1 text-primary"></i> Capas del Mapa
             </div>
 
             <div class="mb-3">
                 <label for="selMapaBase" class="form-label small text-muted mb-1">Mapa Base</label>
-                <select id="selMapaBase" class="form-select form-select-sm" style="background: #F8FAFC; border-color: #CBD5E1;">
-                    <option value="topo" selected>OpenTopoMap (Topográfico)</option>
-                    <option value="osm">OpenStreetMap (Calles)</option>
+                <select id="selMapaBase" class="form-select form-select-sm" style="background: #FFFFFF; border-color: #DFDBD1;">
+                    <option value="osm" selected>OpenStreetMap (Calles)</option>
+                    <option value="topo">OpenTopoMap (Topográfico)</option>
                     <option value="esri">Esri Satelital HD</option>
+                    <option value="google_streets">Google Maps (Calles)</option>
+                    <option value="google_sat">Google Maps (Híbrido Satélite)</option>
                     <option value="blanco">Lienzo Blanco (Sin mapa base / Solo vectores)</option>
                 </select>
             </div>
@@ -85,7 +144,7 @@
             <div class="form-check mb-2">
                 <input class="form-check-input" type="checkbox" id="chkCodigosFijos" checked />
                 <label class="form-check-label small" for="chkCodigosFijos">
-                    <span class="badge-dot" style="background: #2563EB;"></span> Códigos Fijos (Puntos)
+                    <span class="badge-dot" style="background: #2E4636;"></span> Códigos Fijos (Puntos)
                 </label>
             </div>
             <div class="form-check mb-2">
@@ -97,19 +156,25 @@
             <div class="form-check mb-2">
                 <input class="form-check-input" type="checkbox" id="chkLotes" checked />
                 <label class="form-check-label small" for="chkLotes">
-                    <span class="badge-dot" style="background: #F59E0B;"></span> Lotes (Catastro)
+                    <span class="badge-dot" style="background: #D97706;"></span> Lotes (Catastro)
+                </label>
+            </div>
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="chkVias" checked />
+                <label class="form-check-label small" for="chkVias">
+                    <span class="badge-dot" style="background: #575A53;"></span> Vías / Ejes de Calles
                 </label>
             </div>
             <div class="form-check mb-1">
-                <input class="form-check-input" type="checkbox" id="chkVias" checked />
-                <label class="form-check-label small" for="chkVias">
-                    <span class="badge-dot" style="background: #64748B;"></span> Vías / Ejes de Calles
+                <input class="form-check-input" type="checkbox" id="chkDimensiones" checked />
+                <label class="form-check-label small" for="chkDimensiones">
+                    <span class="badge-dot" style="background: #7C3AED;"></span> Dimensiones y superficie
                 </label>
             </div>
         </div>
 
         <!-- Sección 3: Simbología y Filtro por Estados -->
-        <div class="p-3 border-bottom" style="background: #FAFAFA;">
+        <div class="p-3 border-bottom" style="background: #FFFFFF;">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <div class="fw-bold small text-muted text-uppercase" style="letter-spacing: 0.5px;">
                     <i class="bi bi-funnel me-1 text-primary"></i> Filtro por Estados
@@ -161,7 +226,7 @@
                     <div>
                         <input class="form-check-input chk-filtro-estado" type="checkbox" id="chkEst5" value="5" checked onchange="ejecutarFiltroLateral()" />
                         <label class="form-check-label ms-1" for="chkEst5">
-                            <span class="badge-dot" style="background: #475569;"></span> <strong>5 - Baja total:</strong> Inactivo
+                            <span class="badge-dot" style="background: #4F524C;"></span> <strong>5 - Baja total:</strong> Inactivo
                         </label>
                     </div>
                     <span class="badge bg-white text-dark border ms-1 font-monospace" style="font-size: 0.72rem;" id="badgeCountEst5">-</span>
@@ -169,40 +234,39 @@
             </div>
         </div>
 
-        <!-- Sección 4: Lista de Resultados Encontrados (Screenshot 2) -->
+        <!-- Sección 4: Lista de Resultados Encontrados -->
         <div class="p-3 flex-grow-1 d-flex flex-column" style="min-height: 250px;">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <span class="fw-bold small text-muted" id="lblCantResultados">Cargando registros...</span>
                 <a href="javascript:void(0)" onclick="limpiarListaResultados()" class="small text-primary text-decoration-none fw-semibold">Limpiar</a>
             </div>
-            <div id="listaCardsResultados" class="results-cards-container flex-grow-1">
+            <div id="listaCardsResultados" class="results-cards-container flex-grow-1" style="min-height: 220px;">
                 <!-- Se inyectan las tarjetas dinámicas de predios -->
             </div>
         </div>
     </aside>
 
-    <!-- Contenedor del Mapa Leaflet a Pantalla Completa -->
+    <!-- Contenedor del Mapa WebGL MapLibre GL JS (2D + 3D) -->
     <div id="mapContainerFull">
-        <!-- Mapa Leaflet -->
-        <div id="mapContainer" style="width: 100%; height: 100%;"></div>
+        <div id="mapContainer"></div>
 
         <!-- Botón Flotante para abrir Filtros/Capas en pantallas móviles (< 768px) -->
-        <button type="button" id="btnToggleSidebarMobile" class="btn btn-sm shadow d-md-none btn-sig-chiquitano position-absolute" style="top: 12px; left: 50px; z-index: 1005;" onclick="toggleMapSidebarMobile()" aria-label="Abrir panel de filtros y capas">
+        <button type="button" id="btnToggleSidebarMobile" class="btn btn-sm shadow d-md-none btn-sig-chiquitano position-absolute" style="top: 12px; left: 52px; z-index: 1005;" onclick="toggleMapSidebarMobile()" aria-label="Abrir panel de filtros y capas">
             <i class="bi bi-sliders me-1"></i> Filtros y Capas
         </button>
 
         <!-- Fondo Oscuro para cerrar drawer en móvil -->
         <div id="mapSidebarBackdrop" class="position-absolute w-100 h-100 bg-dark bg-opacity-50 d-none" style="top: 0; left: 0; z-index: 1040;" onclick="toggleMapSidebarMobile()"></div>
 
-        <!-- Botón de Extensión General (Posicionado para no colisionar con zoom Leaflet ni Ficha) -->
-        <button type="button" id="btnZoomGeneral" class="btn btn-sm shadow-sm d-flex align-items-center gap-1 border position-absolute map-zoom-general-btn" style="top: 12px; z-index: 1005; background: #FFFFFF; font-size: 0.82rem; font-weight: 600; color: #1E293B;" onclick="restablecerExtensionGeneral()" title="Restablecer extensión general">
+        <!-- Botón de Extensión General -->
+        <button type="button" id="btnZoomGeneral" class="btn btn-sm shadow-sm d-flex align-items-center gap-1 border position-absolute map-zoom-general-btn" style="top: 12px; z-index: 1005; background: #FFFFFF; font-size: 0.82rem; font-weight: 600; color: #24382B;" onclick="restablecerExtensionGeneral()" title="Restablecer extensión general">
             <i class="bi bi-arrows-fullscreen"></i>
             <span class="d-none d-sm-inline">Extensión General</span>
         </button>
 
-        <!-- Barra Inferior de Coordenadas y Escala -->
+        <!-- Barra Inferior de Coordenadas y Modo -->
         <div class="position-absolute bottom-0 start-0 m-2 px-2 py-1 bg-white border rounded shadow-sm small text-muted" style="z-index: 1000; font-family: monospace; font-size: 0.76rem;">
-            Coord: <span id="lblCoords">-16.377, -60.963</span> | Zoom: <span id="lblZoom">14</span> | WGS 84 (SRID 4326)
+            Coord: <span id="lblCoords">-16.377000, -60.963000</span> | Zoom: <span id="lblZoom">@(modoInicial == "3D" ? "14.4" : "14.0")</span> | <span id="lblAtribucionModo">MapLibre WebGL @(modoInicial) · WGS 84 (SRID 4326)</span>
         </div>
 
         <!-- Panel Ficha Catastral Flotante / Bottom Sheet Móvil -->
@@ -214,18 +278,15 @@
                 <button type="button" class="btn-close btn-close-white btn-sm" onclick="cerrarFicha()" aria-label="Cerrar ficha catastral"></button>
             </div>
             <div class="p-3">
-                <!-- Badge de Estado con alto contraste WCAG AA -->
                 <div class="text-center mb-2">
                     <span id="fichaBadgeEstado" class="badge px-3 py-2 fw-bold" style="background-color: #D1FAE5; color: #065F46; border: 1px solid #A7F3D0; font-size: 0.85rem; border-radius: 16px;">
                         <i class="bi bi-tag-fill me-1"></i> Estado 1: Normal
                     </span>
                 </div>
 
-                <!-- Nombre del Titular e ID -->
                 <h5 class="fw-bold text-center text-dark mb-0 text-uppercase" id="fichaNombre" style="letter-spacing: 0.5px; font-size: 1.05rem;">TITULAR DEL PREDIO</h5>
                 <div class="text-center text-muted small mb-3" id="fichaIdSistema">ID Sistema: -</div>
 
-                <!-- Tabla de Ficha Catastral -->
                 <table class="table table-sm table-bordered m-0" style="font-size: 0.84rem;">
                     <tbody>
                         <tr>
@@ -263,7 +324,6 @@
                     </tbody>
                 </table>
 
-                <!-- Botones de Acción de la Ficha -->
                 <div class="d-flex gap-2 mt-3">
                     <button type="button" class="btn btn-outline-primary btn-sm flex-fill d-flex align-items-center justify-content-center gap-1" onclick="copiarCoordenadasFicha()">
                         <i class="bi bi-clipboard"></i>
@@ -288,9 +348,9 @@
 <!-- Modal para Cambio de Estado de Suministro desde el Mapa -->
 <div class="modal fade" id="modalMapaCambioEstado" tabindex="-1" aria-hidden="true" style="z-index: 1100;">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="border: 1px solid #CBD5E1;">
-            <div class="modal-header py-2 px-3" style="background: #F8FAFC; border-bottom: 1px solid #E2E8F0;">
-                <h6 class="modal-title fw-bold" style="color: #1E293B;">
+        <div class="modal-content" style="border: 1px solid #DFDBD1;">
+            <div class="modal-header py-2 px-3" style="background: #FAF9F5; border-bottom: 1px solid #E2DFD6;">
+                <h6 class="modal-title fw-bold" style="color: #24382B;">
                     <i class="bi bi-toggles me-1 text-primary"></i>
                     Modificar Estado de Suministro
                 </h6>
@@ -326,7 +386,7 @@
                 </div>
                 <div id="mapaModalAlertError" class="alert alert-danger py-1 px-2 small mb-0" style="display: none;"></div>
             </div>
-            <div class="modal-footer py-2 px-3" style="background: #F8FAFC; border-top: 1px solid #E2E8F0;">
+            <div class="modal-footer py-2 px-3" style="background: #FAF9F5; border-top: 1px solid #E2DFD6;">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-sm btn-primary d-flex align-items-center gap-1" id="btnMapaGuardarEstado" onclick="guardarEstadoDesdeMapa()">
                     <i class="bi bi-check2-circle"></i>
@@ -338,158 +398,243 @@
 </div>
 
 @section Scripts {
+<script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
 <script>
     let map;
-    let baseLayers = {};
-    let currentBaseLayer;
-    let layerManzanas, layerLotes, layerVias, layerCodigosFijos;
+    let mapLoaded = false;
+    let modoActual = '@modoInicial';
     let rawCodigosFijos = [];
-    let initialBounds = L.latLngBounds([[-16.440, -61.007], [-16.321, -60.919]]);
-    let highlightCircleMarker = null;
+    let codigosGeoFeatures = [];
+    let highlightMarker = null;
     let modalMapaInstance = null;
     let currentSelectedItem = null;
+    let cardsDataMap = {};
+    let pendingPuntosData = null;
 
     document.addEventListener("DOMContentLoaded", function () {
         initMap();
-        cargarCapas();
         setupSidebarEvents();
         verificarParametrosURL();
+        window.addEventListener('resize', () => map && map.resize());
     });
 
     function initMap() {
-        map = L.map('mapContainer', {
-            preferCanvas: true,
-            zoomControl: false,
-            center: [-16.377, -60.963],
-            zoom: 14,
-            minZoom: 5,
-            maxZoom: 22
+        const es3D = modoActual === '3D';
+        map = new maplibregl.Map({
+            container: 'mapContainer',
+            style: {
+                version: 8,
+                glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
+                sources: {
+                    'osm-tiles': {
+                        type: 'raster',
+                        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+                        tileSize: 256,
+                        maxzoom: 19,
+                        attribution: '&copy; OpenStreetMap'
+                    },
+                    'topo-tiles': {
+                        type: 'raster',
+                        tiles: [
+                            'https://a.tile.opentopomap.org/{z}/{x}/{y}.png',
+                            'https://b.tile.opentopomap.org/{z}/{x}/{y}.png',
+                            'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'
+                        ],
+                        tileSize: 256,
+                        maxzoom: 17, // Evita watermark "max zoom layer = 17" haciendo overzoom nativo
+                        attribution: '&copy; OpenTopoMap'
+                    },
+                    'esri-tiles': {
+                        type: 'raster',
+                        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+                        tileSize: 256,
+                        maxzoom: 18,
+                        attribution: '&copy; Esri World Imagery'
+                    },
+                    'google-streets-tiles': {
+                        type: 'raster',
+                        tiles: ['https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}'],
+                        tileSize: 256,
+                        maxzoom: 20,
+                        attribution: '&copy; Google Maps'
+                    },
+                    'google-sat-tiles': {
+                        type: 'raster',
+                        tiles: ['https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}'],
+                        tileSize: 256,
+                        maxzoom: 20,
+                        attribution: '&copy; Google Hybrid'
+                    }
+                },
+                layers: [
+                    { id: 'base-osm', type: 'raster', source: 'osm-tiles', minzoom: 0, maxzoom: 22, layout: { visibility: 'visible' } },
+                    { id: 'base-topo', type: 'raster', source: 'topo-tiles', minzoom: 0, maxzoom: 22, layout: { visibility: 'none' } },
+                    { id: 'base-esri', type: 'raster', source: 'esri-tiles', minzoom: 0, maxzoom: 22, layout: { visibility: 'none' } },
+                    { id: 'base-google_streets', type: 'raster', source: 'google-streets-tiles', minzoom: 0, maxzoom: 22, layout: { visibility: 'none' } },
+                    { id: 'base-google_sat', type: 'raster', source: 'google-sat-tiles', minzoom: 0, maxzoom: 22, layout: { visibility: 'none' } }
+                ]
+            },
+            center: [-60.963, -16.377],
+            zoom: es3D ? 14.4 : 14.0,
+            maxZoom: 21,
+            pitch: es3D ? 60 : 0,
+            bearing: es3D ? -15 : 0,
+            antialias: true
         });
 
-        // Controles de Zoom en esquina superior izquierda
-        L.control.zoom({ position: 'topleft' }).addTo(map);
+        map.addControl(new maplibregl.NavigationControl({
+            showCompass: true,
+            showZoom: true,
+            visualizePitch: true
+        }), 'top-left');
 
-        // Capas en panes con z-index
-        map.createPane('paneManzanas');
-        map.getPane('paneManzanas').style.zIndex = 400;
-
-        map.createPane('paneLotes');
-        map.getPane('paneLotes').style.zIndex = 450;
-
-        map.createPane('paneVias');
-        map.getPane('paneVias').style.zIndex = 500;
-
-        map.createPane('paneCodigosFijos');
-        map.getPane('paneCodigosFijos').style.zIndex = 550;
-
-        // Mapas Base
-        baseLayers.osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap'
-        });
-
-        baseLayers.topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-            attribution: 'Map data: &copy; OpenStreetMap, SRTM | Map style: &copy; OpenTopoMap'
-        });
-
-        baseLayers.esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            attribution: 'Tiles &copy; Esri World Imagery'
-        });
-
-        baseLayers.blanco = L.layerGroup([]); // Modo Lienzo Blanco (Sin mapa base / Solo vectores)
-
-        // OpenTopoMap por defecto tal como en la captura
-        currentBaseLayer = baseLayers.topo;
-        currentBaseLayer.addTo(map);
+        map.addControl(new maplibregl.ScaleControl({
+            maxWidth: 120,
+            unit: 'metric'
+        }), 'bottom-right');
 
         map.on('mousemove', function (e) {
-            document.getElementById('lblCoords').innerText = e.latlng.lat.toFixed(6) + ', ' + e.latlng.lng.toFixed(6);
+            const el = document.getElementById('lblCoords');
+            if (el) el.innerText = e.lngLat.lat.toFixed(6) + ', ' + e.lngLat.lng.toFixed(6);
         });
 
-        map.on('zoomend', function () {
-            document.getElementById('lblZoom').innerText = map.getZoom();
+        map.on('zoom', function () {
+            const el = document.getElementById('lblZoom');
+            if (el) el.innerText = map.getZoom().toFixed(1);
+        });
+
+        map.on('load', function () {
+            mapLoaded = true;
+            cargarCapas();
         });
     }
 
     function cargarCapas() {
-        // 1. Manzanas
+        // 1. Manzanas (Polígonos)
         fetch('/api/capas/manzanas')
             .then(res => res.json())
             .then(data => {
-                layerManzanas = L.geoJSON(data, {
-                    pane: 'paneManzanas',
-                    style: {
-                        color: "#10B981",
-                        weight: 1.5,
-                        fillColor: "#10B981",
-                        fillOpacity: 0.08
-                    },
-                    onEachFeature: function (f, l) {
-                        l.on('click', (e) => {
-                            const p = f.properties || {};
-                            const latlng = e.latlng || { lat: -16.377, lng: -60.963 };
-                            mostrarFichaDesdePropiedades({
-                                nombre: "MANZANA " + (p.mza || p.MZA || p.uv_mza || p.UV_MZA || ""),
-                                idSistema: "MZ-" + (p.id || p.IdManzana || ""),
-                                codFijo: "-",
-                                codSIG: p.uv_mza || p.UV_MZA || "-",
-                                uv: p.uv || p.UV || "-",
-                                mza: p.mza || p.MZA || "-",
-                                lote: "-",
-                                estado: 1,
-                                latitud: latlng.lat,
-                                longitud: latlng.lng
-                            });
+                if (!map.getSource('src-manzanas')) {
+                    map.addSource('src-manzanas', { type: 'geojson', data: data });
+                    map.addLayer({
+                        id: 'layer-manzanas-fill',
+                        type: 'fill',
+                        source: 'src-manzanas',
+                        paint: { 'fill-color': '#10B981', 'fill-opacity': 0.12 }
+                    });
+                    map.addLayer({
+                        id: 'layer-manzanas-line',
+                        type: 'line',
+                        source: 'src-manzanas',
+                        paint: { 'line-color': '#10B981', 'line-width': 1.6 }
+                    });
+
+                    map.on('click', 'layer-manzanas-fill', function (e) {
+                        const hitPto = map.queryRenderedFeatures(e.point, { layers: ['layer-codigosfijos-points'] });
+                        const hitLote = map.queryRenderedFeatures(e.point, { layers: ['layer-lotes-fill', 'layer-lotes-3d'] });
+                        if ((hitPto && hitPto.length) || (hitLote && hitLote.length)) return;
+                        const p = (e.features[0] && e.features[0].properties) || {};
+                        mostrarFichaDesdePropiedades({
+                            nombre: "MANZANA " + (p.mza || p.MZA || p.uv_mza || p.UV_MZA || ""),
+                            idSistema: "MZ-" + (p.id || p.IdManzana || ""),
+                            codFijo: "-",
+                            codSIG: p.uv_mza || p.UV_MZA || "-",
+                            uv: p.uv || p.UV || "-",
+                            mza: p.mza || p.MZA || "-",
+                            lote: "-",
+                            estado: 1,
+                            latitud: e.lngLat.lat,
+                            longitud: e.lngLat.lng
                         });
-                    }
-                }).addTo(map);
+                    });
+                }
             }).catch(e => console.warn("Error cargando manzanas:", e));
 
-        // 2. Lotes
+        // 2. Lotes (Catastro 2D + Extrusión 3D + Etiquetas Dimensiones)
         fetch('/api/capas/lotes?limit=15300')
             .then(res => res.json())
             .then(data => {
-                layerLotes = L.geoJSON(data, {
-                    pane: 'paneLotes',
-                    style: {
-                        color: "#B88B2A",
-                        weight: 1,
-                        fillColor: "#C89D3C",
-                        fillOpacity: 0.18
-                    },
-                    onEachFeature: function (f, l) {
-                        l.on('click', (e) => {
-                            const p = f.properties || {};
-                            const latlng = e.latlng || { lat: -16.377, lng: -60.963 };
-                            const nroLote = p.nroLote || p.NroLote || "";
-                            mostrarFichaDesdePropiedades({
-                                nombre: "LOTE CATASTRAL " + nroLote,
-                                idSistema: "LT-" + (p.id || p.IdLote || ""),
-                                codFijo: "-",
-                                codSIG: nroLote || "-",
-                                uv: p.uv || p.UV || "-",
-                                mza: p.mza || p.MZA || "-",
-                                lote: nroLote || "-",
-                                estado: 1,
-                                latitud: latlng.lat,
-                                longitud: latlng.lng
-                            });
+                if (!map.getSource('src-lotes')) {
+                    map.addSource('src-lotes', { type: 'geojson', data: data });
+                    map.addLayer({
+                        id: 'layer-lotes-fill',
+                        type: 'fill',
+                        source: 'src-lotes',
+                        paint: { 'fill-color': '#C89D3C', 'fill-opacity': 0.18 }
+                    });
+                    map.addLayer({
+                        id: 'layer-lotes-3d',
+                        type: 'fill-extrusion',
+                        source: 'src-lotes',
+                        layout: { visibility: modoActual === '3D' ? 'visible' : 'none' },
+                        paint: {
+                            'fill-extrusion-color': '#DFC88A',
+                            'fill-extrusion-height': 4.5,
+                            'fill-extrusion-base': 0,
+                            'fill-extrusion-opacity': 0.45
+                        }
+                    });
+                    map.addLayer({
+                        id: 'layer-lotes-line',
+                        type: 'line',
+                        source: 'src-lotes',
+                        paint: { 'line-color': '#B88B2A', 'line-width': 1.0 }
+                    });
+                    map.addLayer({
+                        id: 'layer-dimensiones-labels',
+                        type: 'symbol',
+                        source: 'src-lotes',
+                        minzoom: 16.0,
+                        layout: {
+                            'text-font': ['Noto Sans Regular'],
+                            'text-field': ['concat', 'L', ['to-string', ['coalesce', ['get', 'nroLote'], ['get', 'id']]]],
+                            'text-size': 10,
+                            'text-allow-overlap': false,
+                            'visibility': document.getElementById('chkDimensiones').checked ? 'visible' : 'none'
+                        },
+                        paint: {
+                            'text-color': '#6D28D9',
+                            'text-halo-color': '#FFFFFF',
+                            'text-halo-width': 1.2
+                        }
+                    });
+
+                    const onClickLote = function (e) {
+                        const hitPto = map.queryRenderedFeatures(e.point, { layers: ['layer-codigosfijos-points'] });
+                        if (hitPto && hitPto.length) return;
+                        const p = (e.features[0] && e.features[0].properties) || {};
+                        const nroLote = p.nroLote || p.NroLote || "";
+                        mostrarFichaDesdePropiedades({
+                            nombre: "LOTE CATASTRAL " + nroLote,
+                            idSistema: "LT-" + (p.id || p.IdLote || ""),
+                            codFijo: "-",
+                            codSIG: nroLote || "-",
+                            uv: p.uv || p.UV || "-",
+                            mza: p.mza || p.MZA || "-",
+                            lote: nroLote || "-",
+                            estado: 1,
+                            latitud: e.lngLat.lat,
+                            longitud: e.lngLat.lng
                         });
-                    }
-                }).addTo(map);
+                    };
+                    map.on('click', 'layer-lotes-fill', onClickLote);
+                    map.on('click', 'layer-lotes-3d', onClickLote);
+                }
             }).catch(e => console.warn("Error cargando lotes:", e));
 
         // 3. Vías
         fetch('/api/capas/vias')
             .then(res => res.json())
             .then(data => {
-                layerVias = L.geoJSON(data, {
-                    pane: 'paneVias',
-                    style: {
-                        color: "#475569",
-                        weight: 2,
-                        opacity: 0.85
-                    }
-                }).addTo(map);
+                if (!map.getSource('src-vias')) {
+                    map.addSource('src-vias', { type: 'geojson', data: data });
+                    map.addLayer({
+                        id: 'layer-vias-line',
+                        type: 'line',
+                        source: 'src-vias',
+                        paint: { 'line-color': '#4F524C', 'line-width': 2.0, 'line-opacity': 0.85 }
+                    });
+                }
             }).catch(e => console.warn("Error cargando vías:", e));
 
         // 4. Códigos Fijos (6,271 puntos)
@@ -513,70 +658,133 @@
                         uv: uvVal,
                         mza: mzaVal,
                         lote: loteVal,
-                        estado: estadoVal,
-                        latitud: p.latitud || p.Latitud || coords[1],
-                        longitud: p.longitud || p.Longitud || coords[0],
+                        estado: parseInt(estadoVal) || 1,
+                        latitud: Number(p.latitud || p.Latitud || coords[1]),
+                        longitud: Number(p.longitud || p.Longitud || coords[0]),
                         fechaEstado: p.fechaCambioEstado || p.FechaEstado ? String(p.fechaCambioEstado || p.FechaEstado).substring(0, 10) : "2026-10-04"
                     };
                 });
 
                 rawCodigosFijos.sort((a, b) => (parseInt(a.codFijo) || 999999) - (parseInt(b.codFijo) || 999999));
 
-                renderizarCapaCodigosFijos(rawCodigosFijos);
+                map.addSource('src-codigosfijos', {
+                    type: 'geojson',
+                    data: construirGeoJsonCodigos(rawCodigosFijos)
+                });
+
+                map.addLayer({
+                    id: 'layer-codigosfijos-points',
+                    type: 'circle',
+                    source: 'src-codigosfijos',
+                    layout: { visibility: document.getElementById('chkCodigosFijos').checked ? 'visible' : 'none' },
+                    paint: {
+                        'circle-radius': 4.8,
+                        'circle-color': [
+                            'match',
+                            ['get', 'estado'],
+                            1, '#0D8258',
+                            2, '#D97706',
+                            3, '#DC2626',
+                            4, '#7C3AED',
+                            5, '#4F524C',
+                            '#0D8258'
+                        ],
+                        'circle-stroke-width': 1.2,
+                        'circle-stroke-color': '#FFFFFF'
+                    }
+                });
+
+                map.on('click', 'layer-codigosfijos-points', function (e) {
+                    if (!e.features || !e.features.length) return;
+                    const p = e.features[0].properties || {};
+                    const match = rawCodigosFijos.find(x => String(x.codFijo) === String(p.codFijo)) || p;
+                    seleccionarPredioEnMapa(match);
+                });
+
+                map.on('mouseenter', 'layer-codigosfijos-points', () => map.getCanvas().style.cursor = 'pointer');
+                map.on('mouseleave', 'layer-codigosfijos-points', () => map.getCanvas().style.cursor = '');
+
+                if (pendingPuntosData) {
+                    renderizarCapaCodigosFijos(pendingPuntosData);
+                    pendingPuntosData = null;
+                }
                 renderizarListaCards(rawCodigosFijos);
                 actualizarConteoEstados(rawCodigosFijos);
-
-                // Re-verificar parámetros de URL ahora que los datos ya están en memoria
                 verificarParametrosURL();
             }).catch(e => console.error("Error cargando códigos fijos:", e));
     }
 
+    function construirGeoJsonCodigos(items) {
+        return {
+            type: 'FeatureCollection',
+            features: items
+                .filter(i => i.latitud && i.longitud && !isNaN(i.latitud) && !isNaN(i.longitud))
+                .map(i => ({
+                    type: 'Feature',
+                    geometry: { type: 'Point', coordinates: [Number(i.longitud), Number(i.latitud)] },
+                    properties: i
+                }))
+        };
+    }
+
     function renderizarCapaCodigosFijos(items) {
-        if (layerCodigosFijos && map.hasLayer(layerCodigosFijos)) {
-            map.removeLayer(layerCodigosFijos);
+        if (!mapLoaded || !map.getSource('src-codigosfijos')) {
+            pendingPuntosData = items;
+            return;
+        }
+        map.getSource('src-codigosfijos').setData(construirGeoJsonCodigos(items));
+    }
+
+    function setModoVisualizacion(modo) {
+        modoActual = modo === '3D' ? '3D' : '2D';
+        document.getElementById('btnModo2D').classList.toggle('active', modoActual === '2D');
+        document.getElementById('btnModo3D').classList.toggle('active', modoActual === '3D');
+        document.getElementById('badgeModoActivo').innerText = modoActual;
+        document.getElementById('lblAtribucionModo').innerText = `MapLibre WebGL ${modoActual} · WGS 84 (SRID 4326)`;
+
+        const showExtrusion = (modoActual === '3D') && document.getElementById('chkLotes').checked;
+        if (map && map.getLayer('layer-lotes-3d')) {
+            map.setLayoutProperty('layer-lotes-3d', 'visibility', showExtrusion ? 'visible' : 'none');
         }
 
-        const markers = [];
-        items.forEach(item => {
-            if (!item.latitud || !item.longitud) return;
-
-            const color = obtenerColorEstado(item.estado);
-            const m = L.circleMarker([item.latitud, item.longitud], {
-                pane: 'paneCodigosFijos',
-                radius: 4.5,
-                fillColor: color,
-                color: '#FFFFFF',
-                weight: 1.2,
-                opacity: 1,
-                fillOpacity: 0.95
-            });
-
-            m.on('click', () => {
-                seleccionarPredioEnMapa(item);
-            });
-
-            markers.push(m);
-        });
-
-        layerCodigosFijos = L.featureGroup(markers);
-        if (document.getElementById('chkCodigosFijos').checked) {
-            layerCodigosFijos.addTo(map);
+        if (map) {
+            if (modoActual === '3D') {
+                map.easeTo({ pitch: 60, bearing: -15, duration: 900 });
+            } else {
+                map.easeTo({ pitch: 0, bearing: 0, duration: 900 });
+            }
         }
     }
 
+    function setInclinacionCamara(pitch) {
+        if (!map) return;
+        const es3D = pitch > 20;
+        modoActual = es3D ? '3D' : '2D';
+        document.getElementById('btnModo2D').classList.toggle('active', !es3D);
+        document.getElementById('btnModo3D').classList.toggle('active', es3D);
+        document.getElementById('badgeModoActivo').innerText = modoActual;
+        document.getElementById('lblAtribucionModo').innerText = `MapLibre WebGL ${modoActual} · WGS 84 (SRID 4326)`;
+
+        const showExtrusion = es3D && document.getElementById('chkLotes').checked;
+        if (map.getLayer('layer-lotes-3d')) {
+            map.setLayoutProperty('layer-lotes-3d', 'visibility', showExtrusion ? 'visible' : 'none');
+        }
+        map.easeTo({ pitch: pitch, bearing: es3D ? -15 : 0, duration: 800 });
+    }
+
     function obtenerColorEstado(estado) {
-        switch (estado) {
-            case 1: return "#0D8258"; // Normal (Verde accesible WCAG AA)
-            case 2: return "#D97706"; // Para Corte (Ámbar oscuro accesible WCAG AA)
-            case 3: return "#DC2626"; // Cortado (Rojo accesible WCAG AA)
-            case 4: return "#7C3AED"; // Baja Parcial
-            case 5: return "#475569"; // Baja Total
+        switch (parseInt(estado)) {
+            case 1: return "#0D8258";
+            case 2: return "#D97706";
+            case 3: return "#DC2626";
+            case 4: return "#7C3AED";
+            case 5: return "#4F524C";
             default: return "#0D8258";
         }
     }
 
     function obtenerDescEstado(estado) {
-        switch (estado) {
+        switch (parseInt(estado)) {
             case 1: return "Normal";
             case 2: return "Para corte";
             case 3: return "Cortado";
@@ -586,12 +794,9 @@
         }
     }
 
-    let cardsDataMap = {};
-
     function renderizarListaCards(items) {
         const contenedor = document.getElementById('listaCardsResultados');
         const contador = document.getElementById('lblCantResultados');
-        
         contador.innerText = `${items.length.toLocaleString()} registros encontrados`;
 
         if (items.length === 0) {
@@ -599,7 +804,6 @@
             return;
         }
 
-        // Renderizar los primeros 150 registros para velocidad óptima de DOM
         const displayItems = items.slice(0, 150);
         let html = '';
         cardsDataMap = {};
@@ -618,7 +822,7 @@
             } else if (item.estado === 3) {
                 badgeStyle = 'background-color: #FEE2E2; color: #991B1B; border: 1px solid #FECACA;';
             } else {
-                badgeStyle = 'background-color: #E2E8F0; color: #475569; border: 1px solid #CBD5E1;';
+                badgeStyle = 'background-color: #E2DFD6; color: #4F524C; border: 1px solid #DFDBD1;';
             }
 
             html += `
@@ -645,9 +849,7 @@
 
     function seleccionarPredioPorKey(key) {
         const item = cardsDataMap[key];
-        if (item) {
-            seleccionarPredioEnMapa(item);
-        }
+        if (item) seleccionarPredioEnMapa(item);
     }
 
     function handleCardKey(event, key) {
@@ -657,14 +859,9 @@
         }
     }
 
-    function seleccionarPredioDesdeCard(item) {
-        seleccionarPredioEnMapa(item);
-    }
-
     function seleccionarPredioEnMapa(item) {
         currentSelectedItem = item;
 
-        // Resaltar tarjeta seleccionada en la barra lateral
         document.querySelectorAll('.result-card-item').forEach(c => c.classList.remove('selected'));
         const activeCard = document.getElementById(`card-predio-${item.idCodigo || item.codFijo}`);
         if (activeCard) {
@@ -672,25 +869,26 @@
             activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
-        // Animar y volar a las coordenadas en el mapa
-        if (item.latitud && item.longitud) {
-            map.flyTo([item.latitud, item.longitud], 18, { duration: 1.2 });
-
-            // Dibujar el círculo de selección punteado animado (Screenshot 1)
-            if (highlightCircleMarker) {
-                map.removeLayer(highlightCircleMarker);
-            }
-
-            const iconPulse = L.divIcon({
-                className: 'pulse-selection-circle',
-                iconSize: [44, 44],
-                iconAnchor: [22, 22]
+        if (item.latitud && item.longitud && map) {
+            map.flyTo({
+                center: [Number(item.longitud), Number(item.latitud)],
+                zoom: 18,
+                pitch: modoActual === '3D' ? 55 : 0,
+                duration: 1100
             });
 
-            highlightCircleMarker = L.marker([item.latitud, item.longitud], { icon: iconPulse, zIndexOffset: 1000 }).addTo(map);
+            if (highlightMarker) {
+                highlightMarker.remove();
+            }
+            const wrap = document.createElement('div');
+            const ring = document.createElement('div');
+            ring.className = 'pulse-selection-circle';
+            wrap.appendChild(ring);
+            highlightMarker = new maplibregl.Marker({ element: wrap, anchor: 'center' })
+                .setLngLat([Number(item.longitud), Number(item.latitud)])
+                .addTo(map);
         }
 
-        // Si estamos en móvil, cerramos el drawer de sidebar al seleccionar para ver el mapa y la ficha
         if (window.innerWidth < 768) {
             const sidebar = document.getElementById('mapSidebar');
             const backdrop = document.getElementById('mapSidebarBackdrop');
@@ -700,15 +898,13 @@
             }
         }
 
-        // Mostrar Ficha Catastral a la derecha
         mostrarFichaDesdePropiedades(item);
     }
 
     function mostrarFichaDesdePropiedades(item) {
         currentSelectedItem = item;
-
         document.getElementById('fichaNombre').innerText = item.nombre || "SIN TITULAR REGISTRADO";
-        document.getElementById('fichaIdSistema').innerText = "ID Sistema: #" + (item.idSistema || item.idCodigo || "16300025");
+        document.getElementById('fichaIdSistema').innerText = "ID Sistema: #" + (item.idSistema || item.idCodigo || "-");
         document.getElementById('fichaCodFijo').innerText = item.codFijo || "-";
         document.getElementById('fichaCodSIG').innerText = item.codSIG || "-";
         document.getElementById('fichaUV').innerText = "UV " + (item.uv || "-");
@@ -716,55 +912,38 @@
         document.getElementById('fichaLote').innerText = "Lote " + (item.lote || "-");
         document.getElementById('fichaLat').innerText = item.latitud ? Number(item.latitud).toFixed(6) : "-";
         document.getElementById('fichaLon').innerText = item.longitud ? Number(item.longitud).toFixed(6) : "-";
-        document.getElementById('fichaFecha').innerText = item.fechaEstado || "22/9/2026";
+        document.getElementById('fichaFecha').innerText = item.fechaEstado || "2026-10-04";
 
-        // Badge de Estado en Ficha con alto contraste WCAG AA
         const badge = document.getElementById('fichaBadgeEstado');
         const desc = obtenerDescEstado(item.estado);
-        let badgeBg = '#D1FAE5';
-        let badgeColor = '#065F46';
-        let badgeBorder = '#A7F3D0';
-        if (item.estado === 2) {
-            badgeBg = '#FEF3C7';
-            badgeColor = '#78350F';
-            badgeBorder = '#FDE68A';
-        } else if (item.estado === 3) {
-            badgeBg = '#FEE2E2';
-            badgeColor = '#991B1B';
-            badgeBorder = '#FECACA';
-        } else if (item.estado > 3) {
-            badgeBg = '#E2E8F0';
-            badgeColor = '#475569';
-            badgeBorder = '#CBD5E1';
-        }
+        let badgeBg = '#D1FAE5', badgeColor = '#065F46', badgeBorder = '#A7F3D0';
+        if (item.estado === 2) { badgeBg = '#FEF3C7'; badgeColor = '#78350F'; badgeBorder = '#FDE68A'; }
+        else if (item.estado === 3) { badgeBg = '#FEE2E2'; badgeColor = '#991B1B'; badgeBorder = '#FECACA'; }
+        else if (item.estado > 3) { badgeBg = '#E2DFD6'; badgeColor = '#4F524C'; badgeBorder = '#DFDBD1'; }
+
         badge.style.backgroundColor = badgeBg;
         badge.style.color = badgeColor;
         badge.style.border = `1px solid ${badgeBorder}`;
         badge.innerHTML = `<i class="bi bi-tag-fill me-1"></i> Estado ${item.estado}: ${desc}`;
 
-        // Botón Ver en Consultas
         const btnConsultas = document.getElementById('btnFichaVerConsultas');
         const param = item.codFijo && item.codFijo !== "-" ? item.codFijo : item.nombre;
         btnConsultas.href = `/Consultas?texto=${encodeURIComponent(param)}`;
 
-        // Mostrar u ocultar botón de modificar estado
         document.getElementById('boxModificarEstadoFicha').style.display = item.codFijo && item.codFijo !== "-" ? 'block' : 'none';
-
-        // Mostrar Panel Ficha Catastral
         document.getElementById('fichaCatastralPanel').style.display = 'block';
     }
 
     function cerrarFicha() {
         document.getElementById('fichaCatastralPanel').style.display = 'none';
-        if (highlightCircleMarker) {
-            map.removeLayer(highlightCircleMarker);
-            highlightCircleMarker = null;
+        if (highlightMarker) {
+            highlightMarker.remove();
+            highlightMarker = null;
         }
     }
 
     function copiarCoordenadasFicha() {
         if (!currentSelectedItem || !currentSelectedItem.latitud || !currentSelectedItem.longitud) return;
-
         const coords = `${Number(currentSelectedItem.latitud).toFixed(6)}, ${Number(currentSelectedItem.longitud).toFixed(6)}`;
         navigator.clipboard.writeText(coords).then(() => {
             GeoModal.show(`Coordenadas copiadas al portapapeles:\n${coords}`, "Coordenadas Copiadas", "success");
@@ -775,7 +954,6 @@
 
     function abrirModalModificarDesdeFicha() {
         if (!currentSelectedItem) return;
-
         document.getElementById('mapaModalCodFijo').value = currentSelectedItem.codFijo;
         document.getElementById('mapaModalTxtCodFijo').innerText = currentSelectedItem.codFijo;
         document.getElementById('mapaModalTxtTitular').innerText = currentSelectedItem.nombre;
@@ -807,6 +985,7 @@
 
         fetch('/api/suministros/cambiar-estado', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 codFijo: codFijo,
@@ -814,98 +993,118 @@
                 motivo: motivo || "Actualización desde Visor Cartográfico"
             })
         })
-        .then(res => res.json())
+        .then(async res => {
+            if (res.status === 401 || res.status === 403) {
+                throw new Error("No tiene permisos para modificar estados (requiere Administrador u Operador).");
+            }
+            const ct = res.headers.get('content-type') || '';
+            if (!res.ok) {
+                if (ct.includes('application/json')) {
+                    const errJson = await res.json();
+                    throw new Error(errJson.mensaje || `Error del servidor (HTTP ${res.status}).`);
+                }
+                throw new Error(`Error del servidor (HTTP ${res.status}).`);
+            }
+            if (!ct.includes('application/json')) {
+                throw new Error("La sesión expiró. Vuelva a iniciar sesión.");
+            }
+            return res.json();
+        })
         .then(data => {
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-check2-circle"></i> Guardar Estado';
 
-            if (data.exito) {
+            if (data && (data.exito || data.success)) {
                 if (modalMapaInstance) modalMapaInstance.hide();
-
-                // Actualizar item actual
-                if (currentSelectedItem && currentSelectedItem.codFijo === codFijo) {
+                const descFinal = data.descripcionEstado || data.estadoDesc || obtenerDescEstado(nuevoEstado);
+                if (currentSelectedItem && String(currentSelectedItem.codFijo) === String(codFijo)) {
                     currentSelectedItem.estado = nuevoEstado;
                     mostrarFichaDesdePropiedades(currentSelectedItem);
                 }
-
-                // Actualizar en el arreglo local
-                const idx = rawCodigosFijos.findIndex(x => x.codFijo === codFijo);
+                const idx = rawCodigosFijos.findIndex(x => String(x.codFijo) === String(codFijo));
                 if (idx !== -1) {
                     rawCodigosFijos[idx].estado = nuevoEstado;
-                    renderizarCapaCodigosFijos(rawCodigosFijos);
-                    renderizarListaCards(rawCodigosFijos);
                 }
-
-                GeoModal.show(`Estado actualizado correctamente a: ${data.descripcionEstado}`, "Estado Actualizado", "success");
+                ejecutarFiltroLateral();
+                actualizarConteoEstados(rawCodigosFijos);
+                GeoModal.show(`Estado actualizado correctamente a: ${descFinal}`, "Estado Actualizado", "success");
             } else {
-                alertError.innerText = data.mensaje || "Error al actualizar.";
+                alertError.innerText = (data && data.mensaje) || "Error al actualizar.";
                 alertError.style.display = "block";
             }
         })
         .catch(err => {
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-check2-circle"></i> Guardar Estado';
-            alertError.innerText = "Error de conexión con el servidor.";
+            alertError.innerText = (err && err.message) ? err.message : "Error de conexión con el servidor.";
             alertError.style.display = "block";
         });
     }
 
     function setupSidebarEvents() {
-        // Selector de Mapa Base
         document.getElementById('selMapaBase').addEventListener('change', function () {
             const val = this.value;
-            if (currentBaseLayer && map.hasLayer(currentBaseLayer)) {
-                map.removeLayer(currentBaseLayer);
-            }
-            if (val === 'topo') currentBaseLayer = baseLayers.topo;
-            else if (val === 'esri') currentBaseLayer = baseLayers.esri;
-            else if (val === 'blanco') currentBaseLayer = baseLayers.blanco;
-            else currentBaseLayer = baseLayers.osm;
-
-            if (val !== 'blanco') {
-                currentBaseLayer.addTo(map);
+            const ids = ['base-osm', 'base-topo', 'base-esri', 'base-google_streets', 'base-google_sat'];
+            ids.forEach(id => {
+                if (map && map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+            });
+            if (val !== 'blanco' && map && map.getLayer('base-' + val)) {
+                map.setLayoutProperty('base-' + val, 'visibility', 'visible');
             }
         });
 
-        // Toggles de Capas
         document.getElementById('chkManzanas').addEventListener('change', function () {
-            if (!layerManzanas) return;
-            if (this.checked) map.addLayer(layerManzanas);
-            else map.removeLayer(layerManzanas);
+            const vis = this.checked ? 'visible' : 'none';
+            if (map.getLayer('layer-manzanas-fill')) map.setLayoutProperty('layer-manzanas-fill', 'visibility', vis);
+            if (map.getLayer('layer-manzanas-line')) map.setLayoutProperty('layer-manzanas-line', 'visibility', vis);
         });
 
         document.getElementById('chkLotes').addEventListener('change', function () {
-            if (!layerLotes) return;
-            if (this.checked) map.addLayer(layerLotes);
-            else map.removeLayer(layerLotes);
+            const vis = this.checked ? 'visible' : 'none';
+            if (map.getLayer('layer-lotes-fill')) map.setLayoutProperty('layer-lotes-fill', 'visibility', vis);
+            if (map.getLayer('layer-lotes-line')) map.setLayoutProperty('layer-lotes-line', 'visibility', vis);
+            if (map.getLayer('layer-lotes-3d')) {
+                map.setLayoutProperty('layer-lotes-3d', 'visibility', (this.checked && modoActual === '3D') ? 'visible' : 'none');
+            }
         });
 
         document.getElementById('chkVias').addEventListener('change', function () {
-            if (!layerVias) return;
-            if (this.checked) map.addLayer(layerVias);
-            else map.removeLayer(layerVias);
+            const vis = this.checked ? 'visible' : 'none';
+            if (map.getLayer('layer-vias-line')) map.setLayoutProperty('layer-vias-line', 'visibility', vis);
         });
 
         document.getElementById('chkCodigosFijos').addEventListener('change', function () {
-            if (!layerCodigosFijos) return;
-            if (this.checked) map.addLayer(layerCodigosFijos);
-            else map.removeLayer(layerCodigosFijos);
+            const vis = this.checked ? 'visible' : 'none';
+            if (map.getLayer('layer-codigosfijos-points')) map.setLayoutProperty('layer-codigosfijos-points', 'visibility', vis);
         });
 
-        // Búsqueda al presionar Enter en el input de texto
+        document.getElementById('chkDimensiones').addEventListener('change', function () {
+            const vis = this.checked ? 'visible' : 'none';
+            if (map.getLayer('layer-dimensiones-labels')) map.setLayoutProperty('layer-dimensiones-labels', 'visibility', vis);
+            if (map.getLayer('layer-manzanas-line')) map.setPaintProperty('layer-manzanas-line', 'line-width', this.checked ? 2.0 : 1.2);
+        });
+
         document.getElementById('txtBusquedaPredio').addEventListener('keyup', function (e) {
-            if (e.key === 'Enter') {
-                ejecutarFiltroLateral();
-            }
+            if (e.key === 'Enter') ejecutarFiltroLateral();
         });
     }
 
+    function normalizarMza(val) {
+        return String(val || '')
+            .trim()
+            .toLowerCase()
+            .replace(/^(mz\.?|mza\.?|m-?)\s*/i, '')
+            .replace(/^0+(?=\d)/, '')
+            .trim();
+    }
+
     function ejecutarFiltroLateral() {
-        const mza = document.getElementById('selFiltroMza').value.trim().toLowerCase();
+        const mzaRaw = document.getElementById('selFiltroMza').value.trim();
+        const mza = mzaRaw.toLowerCase();
+        const mzaNorm = normalizarMza(mzaRaw);
         const lote = document.getElementById('selFiltroLote').value.trim().toLowerCase();
         const texto = document.getElementById('txtBusquedaPredio').value.trim().toLowerCase();
 
-        // Estados seleccionados en los checkboxes
         const estadosSeleccionados = [];
         document.querySelectorAll('.chk-filtro-estado:checked').forEach(c => {
             estadosSeleccionados.push(parseInt(c.value));
@@ -913,10 +1112,13 @@
 
         const baseFiltrados = rawCodigosFijos.filter(item => {
             const itemEstado = parseInt(item.estado) || 1;
-            if (!estadosSeleccionados.includes(itemEstado)) {
-                return false;
+            if (!estadosSeleccionados.includes(itemEstado)) return false;
+            if (mza) {
+                const itemMzaLow = String(item.mza || '').toLowerCase();
+                const itemMzaNorm = normalizarMza(item.mza);
+                const matchMza = itemMzaLow.includes(mza) || (mzaNorm && itemMzaNorm === mzaNorm);
+                if (!matchMza) return false;
             }
-            if (mza && !String(item.mza || '').toLowerCase().includes(mza)) return false;
             if (lote && !String(item.lote || '').toLowerCase().includes(lote)) return false;
             return true;
         });
@@ -927,33 +1129,72 @@
             const exactos = esNumerico
                 ? baseFiltrados.filter(item => String(item.codFijo || '').trim().toLowerCase() === texto)
                 : [];
-
             if (exactos.length > 0) {
                 filtrados = exactos;
             } else {
-                filtrados = baseFiltrados.filter(item => {
-                    const matchCod = String(item.codFijo || '').toLowerCase().includes(texto);
-                    const matchNom = String(item.nombre || '').toLowerCase().includes(texto);
-                    const matchSIG = String(item.codSIG || '').toLowerCase().includes(texto);
-                    const matchUV = String(item.uv || '').toLowerCase().includes(texto);
-                    const matchMza = String(item.mza || '').toLowerCase().includes(texto);
-                    const matchLote = String(item.lote || '').toLowerCase().includes(texto);
-                    return matchCod || matchNom || matchSIG || matchUV || matchMza || matchLote;
-                });
+                filtrados = baseFiltrados.filter(item =>
+                    String(item.codFijo || '').toLowerCase().includes(texto) ||
+                    String(item.nombre || '').toLowerCase().includes(texto) ||
+                    String(item.codSIG || '').toLowerCase().includes(texto) ||
+                    String(item.uv || '').toLowerCase().includes(texto) ||
+                    String(item.mza || '').toLowerCase().includes(texto) ||
+                    String(item.lote || '').toLowerCase().includes(texto)
+                );
             }
         }
 
-        filtrados.sort((a, b) => (parseInt(a.codFijo) || 999999) - (parseInt(b.codFijo) || 999999));
+        // Si se eligió una Manzana (con Lote y Texto vacíos) y no hubo códigos fijos en esa manzana,
+        // consultar lotes/predios reales de esa manzana en /api/busqueda?mza=...&tipoPredio=TODOS
+        if (mzaRaw && !lote && !texto && filtrados.length === 0) {
+            const lblCant = document.getElementById('lblCantResultados');
+            if (lblCant) lblCant.innerText = `Buscando predios en ${mzaRaw}...`;
+            fetch(`/api/busqueda?mza=${encodeURIComponent(mzaRaw)}&tipoPredio=TODOS`)
+                .then(r => r.json())
+                .then(data => {
+                    const lotesEncontrados = (Array.isArray(data) ? data : []).map(x => ({
+                        idCodigo: x.idCodigo || x.idLote,
+                        idSistema: x.idCodigo ? `#${x.idCodigo}` : `LT-${x.idLote || '-'}`,
+                        codFijo: x.codFijo || '-',
+                        codSIG: x.codFijo ? `${x.uv || '-'}.${x.mza || '-'}.${x.nroLote || '-'}` : (x.nroLote || '-'),
+                        nombre: x.nombre || '(Sin Suministro / Terreno Baldío)',
+                        uv: x.uv || '-',
+                        mza: x.mza || mzaRaw,
+                        lote: x.nroLote || '-',
+                        estado: parseInt(x.estado) || 1,
+                        latitud: Number(x.latitud || 0),
+                        longitud: Number(x.longitud || 0),
+                        fechaEstado: x.fechaCambioEstado ? String(x.fechaCambioEstado).substring(0, 10) : '-'
+                    }));
+                    renderizarCapaCodigosFijos(lotesEncontrados);
+                    renderizarListaCards(lotesEncontrados);
+                    const validPts = lotesEncontrados.filter(p => p.latitud && p.longitud);
+                    if (validPts.length === 1) {
+                        seleccionarPredioEnMapa(validPts[0]);
+                    } else if (validPts.length > 1 && map) {
+                        const bounds = new maplibregl.LngLatBounds();
+                        validPts.forEach(p => bounds.extend([p.longitud, p.latitud]));
+                        map.fitBounds(bounds, { padding: 50, maxZoom: 18, pitch: modoActual === '3D' ? 45 : 0 });
+                    }
+                })
+                .catch(() => {
+                    renderizarCapaCodigosFijos([]);
+                    renderizarListaCards([]);
+                });
+            return;
+        }
 
+        filtrados.sort((a, b) => (parseInt(a.codFijo) || 999999) - (parseInt(b.codFijo) || 999999));
         renderizarCapaCodigosFijos(filtrados);
         renderizarListaCards(filtrados);
 
         if (filtrados.length === 1) {
             seleccionarPredioEnMapa(filtrados[0]);
-        } else if (filtrados.length > 1 && layerCodigosFijos) {
-            const bounds = layerCodigosFijos.getBounds();
-            if (bounds.isValid()) {
-                map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
+        } else if (filtrados.length > 1 && map) {
+            const validPts = filtrados.filter(x => x.latitud && x.longitud);
+            if (validPts.length > 0 && validPts.length < rawCodigosFijos.length) {
+                const bounds = new maplibregl.LngLatBounds();
+                validPts.forEach(p => bounds.extend([Number(p.longitud), Number(p.latitud)]));
+                map.fitBounds(bounds, { padding: 50, maxZoom: 18, pitch: modoActual === '3D' ? 45 : 0 });
             }
         }
     }
@@ -976,16 +1217,11 @@
 
     function actualizarConteoEstados(items) {
         if (!items || items.length === 0) return;
-        const c1 = items.filter(x => parseInt(x.estado) === 1).length;
-        const c2 = items.filter(x => parseInt(x.estado) === 2).length;
-        const c3 = items.filter(x => parseInt(x.estado) === 3).length;
-        const c4 = items.filter(x => parseInt(x.estado) === 4).length;
-        const c5 = items.filter(x => parseInt(x.estado) === 5).length;
-        const el1 = document.getElementById('badgeCountEst1'); if (el1) el1.innerText = c1.toLocaleString();
-        const el2 = document.getElementById('badgeCountEst2'); if (el2) el2.innerText = c2.toLocaleString();
-        const el3 = document.getElementById('badgeCountEst3'); if (el3) el3.innerText = c3.toLocaleString();
-        const el4 = document.getElementById('badgeCountEst4'); if (el4) el4.innerText = c4.toLocaleString();
-        const el5 = document.getElementById('badgeCountEst5'); if (el5) el5.innerText = c5.toLocaleString();
+        for (let e = 1; e <= 5; e++) {
+            const count = items.filter(x => parseInt(x.estado) === e).length;
+            const el = document.getElementById(`badgeCountEst${e}`);
+            if (el) el.innerText = count.toLocaleString();
+        }
     }
 
     function limpiarListaResultados() {
@@ -993,7 +1229,12 @@
     }
 
     function restablecerExtensionGeneral() {
-        map.fitBounds(initialBounds);
+        if (!map) return;
+        map.fitBounds([[-61.007, -16.440], [-60.919, -16.321]], {
+            padding: 30,
+            pitch: modoActual === '3D' ? 60 : 0,
+            bearing: modoActual === '3D' ? -15 : 0
+        });
     }
 
     let urlParamProcesado = false;
@@ -1008,49 +1249,34 @@
             document.getElementById('txtBusquedaPredio').value = texto;
         }
 
-        // Si tenemos coordenadas, volar inmediatamente
-        if (lat && lon) {
-            const pLat = parseFloat(lat);
-            const pLon = parseFloat(lon);
+        if (lat && lon && map) {
+            const pLat = parseFloat(lat), pLon = parseFloat(lon);
             if (!isNaN(pLat) && !isNaN(pLon)) {
-                map.flyTo([pLat, pLon], 18);
+                map.flyTo({ center: [pLon, pLat], zoom: 18 });
             }
         }
 
-        // Si aún no se han cargado los códigos fijos, esperar a que fetch termine
-        if (!rawCodigosFijos || rawCodigosFijos.length === 0) {
-            return;
-        }
-
-        if (urlParamProcesado) return;
+        if (!rawCodigosFijos || rawCodigosFijos.length === 0 || urlParamProcesado) return;
 
         if (codFijo || (lat && lon)) {
             const pLat = lat ? parseFloat(lat) : null;
             const pLon = lon ? parseFloat(lon) : null;
 
-            // Prioridad 1: Coincidencia estricta por Código Fijo (evita colisión con IdCodigo de la base de datos)
             let target = null;
             if (codFijo) {
                 target = rawCodigosFijos.find(c => String(c.codFijo || '').trim() === String(codFijo).trim());
             }
-
-            // Prioridad 2: Si no coincidió por Código Fijo o no vino, buscar por proximidad espacial
             if (!target && pLat !== null && pLon !== null) {
                 target = rawCodigosFijos.find(c => Math.abs(c.latitud - pLat) < 0.0003 && Math.abs(c.longitud - pLon) < 0.0003);
             }
-
-            // Prioridad 3: Fallback secundario si era un ID interno de sistema
             if (!target && codFijo) {
                 target = rawCodigosFijos.find(c => String(c.idCodigo || '').trim() === String(codFijo).trim());
             }
 
             if (target) {
                 urlParamProcesado = true;
-                // Si el estado del predio está desmarcado, encenderlo para no ocultarlo
                 const chkEst = document.getElementById(`chkEst${target.estado}`);
-                if (chkEst && !chkEst.checked) {
-                    chkEst.checked = true;
-                }
+                if (chkEst && !chkEst.checked) chkEst.checked = true;
                 document.getElementById('txtBusquedaPredio').value = target.codFijo || target.idCodigo;
                 ejecutarFiltroLateral();
                 seleccionarPredioEnMapa(target);
@@ -1061,9 +1287,7 @@
                     idSistema: "GEO-" + Math.round(pLat * 1000),
                     codFijo: codFijo || "-",
                     codSIG: "-",
-                    uv: "-",
-                    mza: "-",
-                    lote: "-",
+                    uv: "-", mza: "-", lote: "-",
                     estado: 1,
                     latitud: pLat,
                     longitud: pLon
@@ -1081,12 +1305,9 @@
         if (!sidebar) return;
         const isOpen = sidebar.classList.toggle('sidebar-open');
         if (backdrop) {
-            if (isOpen) {
-                backdrop.classList.remove('d-none');
-            } else {
-                backdrop.classList.add('d-none');
-            }
+            backdrop.classList.toggle('d-none', !isOpen);
         }
+        setTimeout(() => map && map.resize(), 260);
     }
 </script>
 }

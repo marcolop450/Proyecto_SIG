@@ -18,12 +18,18 @@ public class Mapa3DController : Controller
     [Route("Mapa3D")]
     [Route("Mapa3D/Index")]
     [Route("Mapa3D.aspx")]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? texto, string? uv, string? mza, string? lote)
     {
-        var filtros = await _geoDataService.ObtenerFiltrosDisponiblesAsync();
+        ViewBag.Texto = texto;
+        ViewBag.UV = uv;
+        ViewBag.Mza = mza;
+        ViewBag.Lote = lote;
+        ViewBag.ModoInicial = "3D";
+
+        var filtros = await _geoDataService.ObtenerFiltrosDisponiblesAsync(uv);
         ViewBag.ListaMZA = filtros.ListaMZA;
         ViewBag.ListaLotes = filtros.ListaLotes;
         ViewBag.ListaUV = filtros.ListaUV;
-        return View();
+        return View("~/Views/Mapa/Index.cshtml");
     }
 }

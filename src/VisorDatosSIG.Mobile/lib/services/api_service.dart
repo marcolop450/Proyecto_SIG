@@ -115,7 +115,7 @@ class ApiService {
         headers['Cookie'] = sessionCookie!;
       }
 
-      final res = await _client.get(uri, headers: headers).timeout(const Duration(seconds: 6));
+      final res = await _client.get(uri, headers: headers).timeout(const Duration(seconds: 20));
 
       if (res.statusCode == 200) {
         final List<dynamic> data = jsonDecode(res.body);

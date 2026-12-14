@@ -36,7 +36,7 @@
                     className: 'route-dir-arrow',
                     html: `<div style="transform: rotate(${deg}deg); width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; pointer-events: none;">
                              <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
-                               <path d="M8 2L13 13L8 10L3 13L8 2Z" fill="${color || '#1D4ED8'}" stroke="#FFFFFF" stroke-width="1.3"/>
+                               <path d="M8 2L13 13L8 10L3 13L8 2Z" fill="${color || '#1F382B'}" stroke="#FFFFFF" stroke-width="1.3"/>
                              </svg>
                            </div>`,
                     iconSize: [16, 16],
@@ -52,8 +52,8 @@
         const map = opts.map;
         const coords = opts.coords || [];
         const stopVertices = opts.stopVertices || [];
-        const color = opts.color || '#2563EB';
-        const markerColor = opts.markerColor || '#2563EB';
+        const color = opts.color || '#2E4636';
+        const markerColor = opts.markerColor || '#2E4636';
         let speedMultiplier = opts.speed || 1;
         const baseMetersPerSec = opts.baseMetersPerSec || 120;
         const pauseMsAtStop = opts.pauseMsAtStop ?? 350;
@@ -240,11 +240,11 @@ window.GeoModal = {
             const okBtn = document.getElementById('geoModalOkBtn');
 
             const palette = {
-                success: { bg: '#16A34A', icon: 'bi-check-circle-fill' },
+                success: { bg: '#0D8258', icon: 'bi-check-circle-fill' },
                 warning: { bg: '#D97706', icon: 'bi-exclamation-triangle-fill' },
                 danger: { bg: '#DC2626', icon: 'bi-x-octagon-fill' },
-                confirm: { bg: '#2563EB', icon: 'bi-question-circle-fill' },
-                info: { bg: '#2563EB', icon: 'bi-info-circle-fill' }
+                confirm: { bg: '#2E4636', icon: 'bi-question-circle-fill' },
+                info: { bg: '#2E4636', icon: 'bi-info-circle-fill' }
             };
             const theme = palette[type] || palette.info;
 

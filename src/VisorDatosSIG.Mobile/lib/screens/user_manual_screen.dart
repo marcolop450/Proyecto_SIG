@@ -6,10 +6,10 @@ class UserManualScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF5F3EC),
       appBar: AppBar(
         title: const Text('Manual de Usuario'),
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: const Color(0xFF2E4636),
         foregroundColor: Colors.white,
       ),
       body: ListView(
@@ -29,7 +29,7 @@ class UserManualScreen extends StatelessWidget {
           _buildSeccionGuia(
             titulo: '1. Perfil Consultor Territorial',
             icono: Icons.visibility_outlined,
-            color: const Color(0xFF475569),
+            color: const Color(0xFF4F524C),
             pasos: [
               'Ingrese con usuario "consultor" o mediante el botón de Acceso Rápido.',
               'En el panel de Inicio puede observar las métricas actualizadas de Manzanas, Lotes, Códigos Fijos y Red Vial.',
@@ -44,7 +44,7 @@ class UserManualScreen extends StatelessWidget {
           _buildSeccionGuia(
             titulo: '2. Perfil Operador de Campo',
             icono: Icons.build_outlined,
-            color: const Color(0xFF1E40AF),
+            color: const Color(0xFF1F382B),
             pasos: [
               'Ingrese con usuario "operador" para tareas de inspección técnica.',
               'En "Consultas", use el filtro "Para Corte" para ver los suministros con corte programado en el municipio.',
@@ -72,7 +72,7 @@ class UserManualScreen extends StatelessWidget {
           _buildSeccionGuia(
             titulo: '4. Visor Cartográfico y Estilos de Mapa',
             icono: Icons.layers_outlined,
-            color: const Color(0xFF2563EB),
+            color: const Color(0xFF2E4636),
             pasos: [
               'Pulse el botón flotante de Capas para alternar entre cartografía Topográfica (OpenTopoMap), Satelital HD (Esri) y Calles Urbano (OpenStreetMap), idéntico a la versión Web.',
               'Al buscar un lote específico, el mapa lo aislará automáticamente con un Pin destacado para que los demás puntos no le confundan la vista.',
@@ -124,7 +124,7 @@ class UserManualScreen extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('• ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF2563EB))),
+                      const Text('• ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF2E4636))),
                       Expanded(
                         child: Text(p, style: const TextStyle(fontSize: 11, height: 1.3, color: Color(0xFF2C2D2A))),
                       ),

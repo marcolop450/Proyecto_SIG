@@ -108,14 +108,14 @@ class _HomeScreenState extends State<HomeScreen> {
         : (lockedActividad == 'Reconexion' ? 'Reconexiones' : 'Órdenes');
 
     final Color roleColor = isAdmin
-        ? const Color(0xFF2563EB)
+        ? const Color(0xFF2E4636)
         : (isOperador
-            ? const Color(0xFF0284C7)
+            ? const Color(0xFFA86B32)
             : (lockedActividad == 'Corte'
                 ? const Color(0xFFDC2626)
                 : (lockedActividad == 'Reconexion'
                     ? const Color(0xFF7C3AED)
-                    : const Color(0xFF64748B))));
+                    : const Color(0xFF575A53))));
 
     final tabs = <_TabItem>[
       if (canEjecutar)
@@ -124,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
           screen: CortesPendientesScreen(lockedTipoActividad: lockedActividad),
           destination: NavigationDestination(
             icon: const Icon(Icons.assignment_outlined),
-            selectedIcon: const Icon(Icons.assignment, color: Color(0xFF2563EB)),
+            selectedIcon: const Icon(Icons.assignment, color: Color(0xFF2E4636)),
             label: ordenLabel,
           ),
           drawerIcon: Icons.assignment_outlined,
@@ -138,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
           screen: DashboardScreen(onNavigate: _handleNavigate),
           destination: const NavigationDestination(
             icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart, color: Color(0xFF2563EB)),
+            selectedIcon: Icon(Icons.bar_chart, color: Color(0xFF2E4636)),
             label: 'Dashboard',
           ),
           drawerIcon: Icons.bar_chart_outlined,
@@ -149,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
         screen: MapScreen(),
         destination: NavigationDestination(
           icon: Icon(Icons.map_outlined),
-          selectedIcon: Icon(Icons.map, color: Color(0xFF2563EB)),
+          selectedIcon: Icon(Icons.map, color: Color(0xFF2E4636)),
           label: 'Visor',
         ),
         drawerIcon: Icons.map_outlined,
@@ -164,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         destination: const NavigationDestination(
           icon: Icon(Icons.search_outlined),
-          selectedIcon: Icon(Icons.search, color: Color(0xFF2563EB)),
+          selectedIcon: Icon(Icons.search, color: Color(0xFF2E4636)),
           label: 'Consultas',
         ),
         drawerIcon: Icons.search,
@@ -175,7 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
         screen: ProfileScreen(),
         destination: NavigationDestination(
           icon: Icon(Icons.person_outline),
-          selectedIcon: Icon(Icons.person, color: Color(0xFF2563EB)),
+          selectedIcon: Icon(Icons.person, color: Color(0xFF2E4636)),
           label: 'Perfil',
         ),
         drawerIcon: Icons.person_outline,
@@ -204,18 +204,18 @@ class _HomeScreenState extends State<HomeScreen> {
           });
         },
         backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFDBEAFE),
+        indicatorColor: const Color(0xFFE8EFEA),
         destinations: tabs.map((t) => t.destination).toList(),
       ),
       drawer: Drawer(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: const Color(0xFFF5F3EC),
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
             DrawerHeader(
               decoration: const BoxDecoration(
-                color: Color(0xFFEFF6FF),
-                border: Border(bottom: BorderSide(color: Color(0xFFBFDBFE))),
+                color: Color(0xFFF5F3EC),
+                border: Border(bottom: BorderSide(color: Color(0xFFC5D5CA))),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -225,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       CircleAvatar(
                         radius: 20,
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: const Color(0xFF2E4636),
                         child: Text(
                           nombre.isNotEmpty ? nombre.substring(0, 1).toUpperCase() : 'U',
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
@@ -238,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Text(
                               nombre,
-                              style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14, fontWeight: FontWeight.bold),
+                              style: const TextStyle(color: Color(0xFF2C2D2A), fontSize: 14, fontWeight: FontWeight.bold),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -261,11 +261,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 12),
                   const Text(
                     'HidroRed Móvil',
-                    style: TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: Color(0xFF2C2D2A), fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const Text(
                     'Operaciones de Campo · EPSG:4326',
-                    style: TextStyle(color: Color(0xFF475569), fontSize: 10),
+                    style: TextStyle(color: Color(0xFF4F524C), fontSize: 10),
                   ),
                 ],
               ),
@@ -274,7 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ListTile(
                 leading: Icon(
                   tab.drawerIcon,
-                  color: tab.id == activeId ? const Color(0xFF2563EB) : const Color(0xFF334155),
+                  color: tab.id == activeId ? const Color(0xFF2E4636) : const Color(0xFF3E423C),
                 ),
                 title: Text(
                   tab.drawerTitle,

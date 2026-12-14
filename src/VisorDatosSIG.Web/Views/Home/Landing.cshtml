@@ -24,12 +24,12 @@
 
     <style>
         :root {
-            --primary: #2563EB;
-            --primary-hover: #1D4ED8;
-            --bg-page: #F8FAFC;
-            --text-dark: #0F172A;
-            --text-muted: #64748B;
-            --border-subtle: #E2E8F0;
+            --primary: #2E4636;
+            --primary-hover: #1F382B;
+            --bg-page: #FAF9F5;
+            --text-dark: #2C2D2A;
+            --text-muted: #575A53;
+            --border-subtle: #E2DFD6;
         }
 
         body {
@@ -43,26 +43,26 @@
 
         .landing-header {
             background: #FFFFFF;
-            color: #0F172A;
-            border-bottom: 1px solid #CBD5E1;
+            color: #2C2D2A;
+            border-bottom: 2px solid #C89D3C;
             padding: 0.85rem 0;
-            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 2px 10px rgba(40, 35, 30, 0.05);
         }
 
         .brand-icon {
             width: 38px;
             height: 38px;
             border-radius: 10px;
-            background: #EFF6FF;
-            color: #2563EB;
-            border: 1px solid #BFDBFE;
+            background: #2E4636;
+            color: #FFFFFF;
+            border: 1.5px solid #C89D3C;
             display: flex;
             align-items: center;
             justify-content: center;
         }
 
         .btn-primary-sig {
-            background: #2563EB;
+            background: #2E4636;
             color: #FFFFFF;
             border: none;
             font-weight: 600;
@@ -75,7 +75,7 @@
         }
 
         .btn-primary-sig:hover {
-            background: #1D4ED8;
+            background: #1F382B;
             color: #FFFFFF;
         }
 
@@ -125,13 +125,13 @@
             <div>
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <a asp-controller="Dashboard" asp-action="General" class="btn btn-sm btn-primary fw-semibold" style="background: #2563EB; border-color: #2563EB;">
+                    <a asp-controller="Dashboard" asp-action="General" class="btn btn-sm btn-primary fw-semibold" style="background: #2E4636; border-color: #2E4636;">
                         <i class="bi bi-speedometer2 me-1"></i> Ir al Sistema
                     </a>
                 }
                 else
                 {
-                    <a asp-controller="Account" asp-action="Login" class="btn btn-sm btn-primary fw-semibold" style="background: #2563EB; border-color: #2563EB;">
+                    <a asp-controller="Account" asp-action="Login" class="btn btn-sm btn-primary fw-semibold" style="background: #2E4636; border-color: #2E4636;">
                         <i class="bi bi-box-arrow-in-right me-1"></i> Ingresar al visor
                     </a>
                 }
@@ -142,10 +142,10 @@
     <main class="container py-4 py-md-5">
         <div class="row align-items-center g-4 mb-4">
             <div class="col-lg-8">
-                <span class="badge mb-2" style="background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;">
+                <span class="badge mb-2" style="background: #F5F3EC; color: #1F382B; border: 1px solid #C5D5CA;">
                     WGS 84 / EPSG:4326 · Red Vial Dijkstra
                 </span>
-                <h1 class="fw-bold mb-2" style="font-family: 'Space Grotesk', sans-serif; color: #0F172A;">
+                <h1 class="fw-bold mb-2" style="font-family: 'Space Grotesk', sans-serif; color: #2C2D2A;">
                     Gestión Catastral, Ruteo y Monitoreo en Campo
                 </h1>
                 <p class="text-muted mb-3">
@@ -160,32 +160,32 @@
                     <div class="col-6">
                         <div class="kpi-box">
                             <div class="small text-muted fw-semibold">Códigos Fijos</div>
-                            <div class="fs-4 fw-bold font-monospace" style="color: #2563EB;">@totalCodigosFijos.ToString("N0")</div>
+                            <div class="fs-4 fw-bold font-monospace" style="color: #2E4636;">@totalCodigosFijos.ToString("N0")</div>
                         </div>
                     </div>
                     <div class="col-6">
                         <div class="kpi-box">
                             <div class="small text-muted fw-semibold">Lotes</div>
-                            <div class="fs-4 fw-bold font-monospace" style="color: #2563EB;">@totalLotes.ToString("N0")</div>
+                            <div class="fs-4 fw-bold font-monospace" style="color: #2E4636;">@totalLotes.ToString("N0")</div>
                         </div>
                     </div>
                     <div class="col-6">
                         <div class="kpi-box">
                             <div class="small text-muted fw-semibold">Manzanas</div>
-                            <div class="fs-4 fw-bold font-monospace" style="color: #2563EB;">@totalManzanas.ToString("N0")</div>
+                            <div class="fs-4 fw-bold font-monospace" style="color: #2E4636;">@totalManzanas.ToString("N0")</div>
                         </div>
                     </div>
                     <div class="col-6">
                         <div class="kpi-box">
                             <div class="small text-muted fw-semibold">Tramos Viales</div>
-                            <div class="fs-4 fw-bold font-monospace" style="color: #2563EB;">@totalVias.ToString("N0")</div>
+                            <div class="fs-4 fw-bold font-monospace" style="color: #2E4636;">@totalVias.ToString("N0")</div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <h5 class="fw-bold mb-3" style="color: #0F172A;">Acceso Directo por Rol</h5>
+        <h5 class="fw-bold mb-3" style="color: #2C2D2A;">Acceso Directo por Rol</h5>
         <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-5 g-3">
             <div class="col">
                 <div class="role-card">
@@ -239,7 +239,7 @@
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="Usuario" value="operador" />
                         <input type="hidden" name="Password" value="Admin123!" />
-                        <button type="submit" class="btn btn-sm text-white w-100 fw-semibold" style="background: #0284C7;">Entrar (operador)</button>
+                        <button type="submit" class="btn btn-sm text-white w-100 fw-semibold" style="background: #A86B32;">Entrar (operador)</button>
                     </form>
                 </div>
             </div>
@@ -253,7 +253,7 @@
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="Usuario" value="admin" />
                         <input type="hidden" name="Password" value="Admin123!" />
-                        <button type="submit" class="btn btn-sm text-white w-100 fw-semibold" style="background: #2563EB;">Entrar (admin)</button>
+                        <button type="submit" class="btn btn-sm text-white w-100 fw-semibold" style="background: #2E4636;">Entrar (admin)</button>
                     </form>
                 </div>
             </div>

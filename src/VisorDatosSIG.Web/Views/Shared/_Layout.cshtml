@@ -9,7 +9,7 @@
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
     <link rel="shortcut icon" href="~/favicon.svg" />
     <link rel="manifest" href="~/manifest.json" />
-    <meta name="theme-color" content="#2563EB" />
+    <meta name="theme-color" content="#2E4636" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="HidroRed SIG" />
@@ -27,88 +27,99 @@
 
     <style>
         :root {
-            --primary: #2563EB;
-            --primary-hover: #1D4ED8;
-            --bg-main: #F8FAFC;
-            --text-dark: #0F172A;
+            --primary: #2E4636;
+            --primary-hover: #1F382B;
+            --bg-main: #FAF9F5;
+            --text-dark: #2C2D2A;
         }
 
         .navbar-sig {
             position: sticky;
             top: 0;
-            z-index: 1060;
+            z-index: 1040;
             width: 100%;
+            max-width: 100%;
             background: #FFFFFF !important;
-            border-bottom: 1px solid #CBD5E1;
-            padding: 0.5rem 1.2rem;
-            color: #0F172A;
+            border-bottom: 2px solid #C89D3C;
+            padding: 0.45rem 1rem;
+            color: #2C2D2A;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
-            height: 65px;
+            gap: 0.5rem;
+            flex-wrap: nowrap;
+            box-shadow: 0 2px 10px rgba(40, 35, 30, 0.06);
+            min-height: 60px;
+            height: auto;
         }
 
         .navbar-brand-sig {
             display: flex;
             align-items: center;
-            gap: 0.65rem;
+            gap: 0.6rem;
             text-decoration: none;
-            color: #0F172A;
+            color: #2C2D2A;
+            flex-shrink: 0;
+            white-space: nowrap;
         }
 
         .navbar-brand-sig:hover {
-            color: #1D4ED8;
+            color: #1F382B;
         }
 
         .brand-icon-box {
-            width: 38px;
-            height: 38px;
+            width: 36px;
+            height: 36px;
             border-radius: 10px;
-            background: #EFF6FF;
-            color: #2563EB;
+            background: #2E4636;
+            color: #FFFFFF;
             display: flex;
             align-items: center;
             justify-content: center;
-            border: 1px solid #BFDBFE;
+            border: 1.5px solid #C89D3C;
+            flex-shrink: 0;
         }
 
         .brand-title {
             font-family: 'Space Grotesk', sans-serif;
             font-weight: 700;
-            font-size: 1.08rem;
+            font-size: 1.04rem;
             line-height: 1.15;
             letter-spacing: -0.2px;
-            color: #0F172A;
+            color: #2C2D2A;
+            white-space: nowrap;
         }
 
         .brand-subtitle {
-            font-size: 0.72rem;
-            color: #64748B;
+            font-size: 0.7rem;
+            color: #575A53;
             font-weight: 500;
+            white-space: nowrap;
         }
 
         .nav-link-sig {
-            color: #334155 !important;
-            font-size: 0.84rem;
+            color: #3E423C !important;
+            font-size: 0.82rem;
             font-weight: 600;
-            padding: 0.45rem 0.75rem !important;
+            padding: 0.42rem 0.68rem !important;
             border-radius: 8px;
             text-decoration: none;
             display: inline-flex;
             align-items: center;
             gap: 0.35rem;
+            white-space: nowrap;
+            flex-shrink: 0;
             transition: all 0.15s ease;
         }
 
         .nav-link-sig:hover, .nav-link-sig.active {
-            color: #1D4ED8 !important;
-            background: #EFF6FF;
+            color: #1F382B !important;
+            background: #F5F3EC;
         }
 
         .dropdown-menu-sig {
             background-color: #FFFFFF;
-            border: 1px solid #CBD5E1;
+            border: 1px solid #DFDBD1;
             border-radius: 10px;
             box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
             font-size: 0.84rem;
@@ -117,7 +128,7 @@
         }
 
         .dropdown-menu-sig .dropdown-item {
-            color: #1E293B;
+            color: #24382B;
             border-radius: 6px;
             padding: 0.5rem 0.8rem;
             font-weight: 500;
@@ -127,24 +138,48 @@
         }
 
         .dropdown-menu-sig .dropdown-item:hover {
-            background-color: #EFF6FF;
-            color: #1D4ED8;
+            background-color: #F5F3EC;
+            color: #1F382B;
         }
 
         .dropdown-menu-sig .dropdown-item.active {
-            background-color: #2563EB;
+            background-color: #2E4636;
             color: #FFFFFF;
         }
 
         .btn-salir-sig {
-            background: #F1F5F9;
-            color: #334155;
-            border: 1px solid #CBD5E1;
-            font-size: 0.82rem;
+            background: #F5F3EC;
+            color: #3E423C;
+            border: 1px solid #DFDBD1;
+            font-size: 0.8rem;
             font-weight: 600;
-            padding: 0.4rem 0.85rem;
+            padding: 0.38rem 0.75rem;
             border-radius: 8px;
+            white-space: nowrap;
+            flex-shrink: 0;
             transition: all 0.15s ease;
+        }
+
+        .navbar-user-block {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        @@media (max-width: 1380px) {
+            .navbar-sig {
+                padding: 0.45rem 0.75rem;
+            }
+            .brand-subtitle {
+                display: none;
+            }
+            .nav-link-sig {
+                padding: 0.38rem 0.52rem !important;
+                font-size: 0.78rem;
+                gap: 0.25rem;
+            }
+            .navbar-user-role {
+                display: none;
+            }
         }
 
         .btn-salir-sig:hover {
@@ -154,7 +189,7 @@
         }
     </style>
 </head>
-<body style="background-color: #F8FAFC;">
+<body style="background-color: #FAF9F5;">
     @if (User.Identity?.IsAuthenticated == true)
     {
         var currentController = ViewContext.RouteData.Values["Controller"]?.ToString() ?? "";
@@ -171,9 +206,9 @@
 
         <!-- Barra Superior Horizontal Oficial (Top Navbar) -->
         <header class="navbar-sig">
-            <div class="d-flex align-items-center gap-2 gap-md-3">
-                <!-- Botón Menú Hamburguesa para Móviles (< 992px) -->
-                <button class="btn btn-sm d-lg-none text-dark border p-1 me-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasNavSig" aria-controls="offcanvasNavSig" aria-label="Abrir menú de navegación">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                <!-- Botón Menú Hamburguesa (< 1200px) -->
+                <button class="btn btn-sm d-xl-none text-dark border p-1 me-1 flex-shrink-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasNavSig" aria-controls="offcanvasNavSig" aria-label="Abrir menú de navegación">
                     <i class="bi bi-list fs-4"></i>
                 </button>
 
@@ -188,8 +223,8 @@
                     </div>
                 </a>
 
-                <!-- Menús Desplegables Centrales Oficiales -->
-                <nav class="d-none d-lg-flex align-items-center gap-1 ms-3">
+                <!-- Menús Desplegables Centrales Oficiales (>= 1200px) -->
+                <nav class="d-none d-xl-flex align-items-center gap-1 ms-2">
                     <!-- 1. Menú Dashboard -->
                     <div class="dropdown">
                         <a class="nav-link-sig dropdown-toggle @(currentController == "Dashboard" || (currentController == "Home" && currentAction == "Index") ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -264,7 +299,7 @@
                             <i class="bi bi-layers"></i> Información Geográfica
                         </a>
                         <ul class="dropdown-menu dropdown-menu-sig shadow">
-                            <li><a class="dropdown-item" asp-controller="Mapa3D" asp-action="Index"><i class="bi bi-box me-1 text-primary"></i> Visor Catastral 3D (WebGL)</a></li>
+                            <li><a class="dropdown-item" asp-controller="Mapa3D" asp-action="Index"><i class="bi bi-box me-1 text-primary"></i> Visualización WebGL (3D)</a></li>
                             <li><a class="dropdown-item" asp-controller="Consultas" asp-action="Index"><i class="bi bi-search me-1 text-secondary"></i> Consultas Catastrales</a></li>
                             @if (isAdmin)
                             {
@@ -279,26 +314,26 @@
             </div>
 
             <!-- Indicador de Usuario Activo y Salir -->
-            <div class="d-flex align-items-center gap-2 gap-md-3">
+            <div class="d-flex align-items-center gap-2 navbar-user-block">
                 <div class="d-none d-sm-flex align-items-center gap-2">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1D4ED8;">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px; background: #F5F3EC; border: 1px solid #C5D5CA; color: #1F382B;">
                         <i class="bi bi-person-fill"></i>
                     </div>
                     <div>
-                        <div class="text-dark small fw-bold font-monospace" style="line-height: 1.1;">
+                        <div class="text-dark small fw-bold font-monospace" style="line-height: 1.1; white-space: nowrap;">
                             @(User.Identity?.Name ?? "usuario")
                         </div>
-                        <div class="text-muted small" style="font-size: 0.7rem;">
+                        <div class="text-muted small navbar-user-role" style="font-size: 0.7rem; white-space: nowrap;">
                             @(string.Join(", ", User.FindAll(ClaimTypes.Role).Select(c => c.Value)) != "" ? string.Join(", ", User.FindAll(ClaimTypes.Role).Select(c => c.Value)) : "Consultor")
                         </div>
                     </div>
                 </div>
 
-                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline m-0">
+                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline m-0 flex-shrink-0">
                     @Html.AntiForgeryToken()
                     <button type="submit" class="btn btn-salir-sig d-flex align-items-center gap-1" title="Cerrar sesión">
                         <i class="bi bi-box-arrow-right"></i>
-                        <span class="d-none d-sm-inline">Cerrar sesión</span>
+                        <span class="d-none d-md-inline">Cerrar sesión</span>
                     </button>
                 </form>
             </div>
@@ -306,7 +341,7 @@
 
         <!-- Offcanvas Menú Móvil -->
         <div class="offcanvas offcanvas-start bg-white shadow" tabindex="-1" id="offcanvasNavSig" aria-labelledby="offcanvasNavSigLabel" style="width: 300px;">
-            <div class="offcanvas-header border-bottom" style="background: #F8FAFC;">
+            <div class="offcanvas-header border-bottom" style="background: #FAF9F5;">
                 <div class="d-flex align-items-center gap-2">
                     <div class="brand-icon-box">
                         <i class="bi bi-droplet-half fs-5"></i>
@@ -318,40 +353,122 @@
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
             </div>
-            <div class="offcanvas-body p-3">
-                <div class="list-group list-group-flush small">
-                    <a asp-controller="Dashboard" asp-action="General" class="list-group-item list-group-item-action py-2"><i class="bi bi-bar-chart-fill me-2 text-success"></i> Ver Dashboard General</a>
+            <div class="offcanvas-body p-2">
+                <div class="accordion accordion-flush small" id="accordionSidebarNav">
+                    <!-- 1. Dashboard -->
+                    <div class="accordion-item border-bottom">
+                        <h2 class="accordion-header" id="sbHeadDash">
+                            <button class="accordion-button @(currentController == "Dashboard" || currentController == "Mapa" || (currentController == "Home" && currentAction == "Index") ? "" : "collapsed") py-2 px-3 fw-semibold small" type="button" data-bs-toggle="collapse" data-bs-target="#sbColDash" aria-expanded="true" aria-controls="sbColDash" style="background: #FAF9F5; color: #24382B;">
+                                <i class="bi bi-speedometer2 me-2 text-primary"></i> Dashboard
+                            </button>
+                        </h2>
+                        <div id="sbColDash" class="accordion-collapse collapse @(currentController == "Dashboard" || currentController == "Mapa" || (currentController == "Home" && currentAction == "Index") ? "show" : "")" aria-labelledby="sbHeadDash" data-bs-parent="#accordionSidebarNav">
+                            <div class="accordion-body p-1">
+                                <div class="list-group list-group-flush">
+                                    @if (canPlanificar)
+                                    {
+                                        <a asp-controller="Dashboard" asp-action="Tecnico" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-cpu me-2 text-primary"></i> Dashboard Técnico</a>
+                                    }
+                                    <a asp-controller="Dashboard" asp-action="General" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-bar-chart-fill me-2 text-success"></i> Ver Dashboard General</a>
+                                    <a asp-controller="Mapa" asp-action="Index" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-map me-2 text-info"></i> Visualización General</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     @if (canPlanificar)
                     {
-                        <a asp-controller="Dashboard" asp-action="Tecnico" class="list-group-item list-group-item-action py-2"><i class="bi bi-cpu me-2 text-primary"></i> Dashboard Técnico</a>
+                        <!-- 2. Asignaciones -->
+                        <div class="accordion-item border-bottom">
+                            <h2 class="accordion-header" id="sbHeadAsig">
+                                <button class="accordion-button @(currentController == "Asignaciones" ? "" : "collapsed") py-2 px-3 fw-semibold small" type="button" data-bs-toggle="collapse" data-bs-target="#sbColAsig" aria-expanded="false" aria-controls="sbColAsig" style="background: #FAF9F5; color: #24382B;">
+                                    <i class="bi bi-check2-square me-2 text-primary"></i> Asignaciones
+                                </button>
+                            </h2>
+                            <div id="sbColAsig" class="accordion-collapse collapse @(currentController == "Asignaciones" ? "show" : "")" aria-labelledby="sbHeadAsig" data-bs-parent="#accordionSidebarNav">
+                                <div class="accordion-body p-1">
+                                    <div class="list-group list-group-flush">
+                                        <a asp-controller="Asignaciones" asp-action="Cortes" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-scissors me-2 text-danger"></i> Asignación de Cortes</a>
+                                        <a asp-controller="Asignaciones" asp-action="Reconexiones" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-arrow-repeat me-2 text-success"></i> Asignación de Reconexión</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     }
-                    <a asp-controller="Mapa" asp-action="Index" class="list-group-item list-group-item-action py-2"><i class="bi bi-map me-2 text-info"></i> Visualización General</a>
-                    <a asp-controller="Mapa3D" asp-action="Index" class="list-group-item list-group-item-action py-2"><i class="bi bi-box me-2 text-primary"></i> Visor Catastral 3D (WebGL)</a>
-                    <a asp-controller="Consultas" asp-action="Index" class="list-group-item list-group-item-action py-2"><i class="bi bi-search me-2 text-secondary"></i> Consultas Catastrales</a>
-                    @if (canPlanificar)
+
+                    @if (canEjecutar)
                     {
-                        <a asp-controller="Asignaciones" asp-action="Cortes" class="list-group-item list-group-item-action py-2"><i class="bi bi-scissors me-2 text-danger"></i> Asignación de Cortes</a>
-                        <a asp-controller="Asignaciones" asp-action="Reconexiones" class="list-group-item list-group-item-action py-2"><i class="bi bi-arrow-repeat me-2 text-success"></i> Asignación de Reconexión</a>
+                        <!-- 3. Ejecución -->
+                        <div class="accordion-item border-bottom">
+                            <h2 class="accordion-header" id="sbHeadEjec">
+                                <button class="accordion-button @(currentController == "Ejecucion" ? "" : "collapsed") py-2 px-3 fw-semibold small" type="button" data-bs-toggle="collapse" data-bs-target="#sbColEjec" aria-expanded="false" aria-controls="sbColEjec" style="background: #FAF9F5; color: #24382B;">
+                                    <i class="bi bi-play-circle me-2 text-primary"></i> Ejecución
+                                </button>
+                            </h2>
+                            <div id="sbColEjec" class="accordion-collapse collapse @(currentController == "Ejecucion" ? "show" : "")" aria-labelledby="sbHeadEjec" data-bs-parent="#accordionSidebarNav">
+                                <div class="accordion-body p-1">
+                                    <div class="list-group list-group-flush">
+                                        @if (canEjecutarCortes)
+                                        {
+                                            <a asp-controller="Ejecucion" asp-action="Cortes" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-scissors me-2 text-danger"></i> Ejecución de Cortes</a>
+                                        }
+                                        @if (canEjecutarReconexiones)
+                                        {
+                                            <a asp-controller="Ejecucion" asp-action="Reconexiones" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-arrow-repeat me-2 text-success"></i> Ejecución de Reconexión</a>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     }
+
                     @if (canMonitorear)
                     {
-                        <a asp-controller="Monitoreo" asp-action="Personal" class="list-group-item list-group-item-action py-2"><i class="bi bi-broadcast me-2 text-primary"></i> @(canPlanificar ? "Monitoreo de personal" : "Mi monitoreo GPS")</a>
+                        <!-- 4. Monitoreo -->
+                        <div class="accordion-item border-bottom">
+                            <h2 class="accordion-header" id="sbHeadMon">
+                                <button class="accordion-button @(currentController == "Monitoreo" ? "" : "collapsed") py-2 px-3 fw-semibold small" type="button" data-bs-toggle="collapse" data-bs-target="#sbColMon" aria-expanded="false" aria-controls="sbColMon" style="background: #FAF9F5; color: #24382B;">
+                                    <i class="bi bi-broadcast me-2 text-primary"></i> Monitoreo
+                                </button>
+                            </h2>
+                            <div id="sbColMon" class="accordion-collapse collapse @(currentController == "Monitoreo" ? "show" : "")" aria-labelledby="sbHeadMon" data-bs-parent="#accordionSidebarNav">
+                                <div class="accordion-body p-1">
+                                    <div class="list-group list-group-flush">
+                                        <a asp-controller="Monitoreo" asp-action="Personal" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-geo-alt-fill me-2 text-primary"></i> @(canPlanificar ? "Monitoreo de personal" : "Mi monitoreo GPS")</a>
+                                        @if (canPlanificar)
+                                        {
+                                            <a asp-controller="Monitoreo" asp-action="Personal" asp-route-actividad="Corte" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-scissors me-2 text-warning"></i> Monitoreo de Cortes</a>
+                                            <a asp-controller="Monitoreo" asp-action="Personal" asp-route-actividad="Reconexión" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-arrow-repeat me-2 text-success"></i> Monitoreo de Reconexión</a>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     }
-                    @if (canEjecutarCortes)
-                    {
-                        <a asp-controller="Ejecucion" asp-action="Cortes" class="list-group-item list-group-item-action py-2"><i class="bi bi-play-circle me-2 text-danger"></i> Ejecución de Cortes</a>
-                    }
-                    @if (canEjecutarReconexiones)
-                    {
-                        <a asp-controller="Ejecucion" asp-action="Reconexiones" class="list-group-item list-group-item-action py-2"><i class="bi bi-play-circle me-2 text-success"></i> Ejecución de Reconexión</a>
-                    }
-                    @if (isAdmin)
-                    {
-                        <div class="dropdown-divider my-2"></div>
-                        <a asp-controller="Admin" asp-action="CatalogoCapas" class="list-group-item list-group-item-action py-2"><i class="bi bi-stack me-2 text-success"></i> Catálogo de Capas</a>
-                        <a asp-controller="Admin" asp-action="Usuarios" class="list-group-item list-group-item-action py-2"><i class="bi bi-people me-2 text-info"></i> Usuarios y Permisos</a>
-                        <a asp-controller="Admin" asp-action="Bitacora" class="list-group-item list-group-item-action py-2"><i class="bi bi-journal-text me-2 text-dark"></i> Bitácora del Sistema</a>
-                    }
+
+                    <!-- 5. Información Geográfica -->
+                    <div class="accordion-item border-bottom">
+                        <h2 class="accordion-header" id="sbHeadGeo">
+                            <button class="accordion-button @(currentController == "Mapa3D" || currentController == "Consultas" || currentController == "Admin" ? "" : "collapsed") py-2 px-3 fw-semibold small" type="button" data-bs-toggle="collapse" data-bs-target="#sbColGeo" aria-expanded="false" aria-controls="sbColGeo" style="background: #FAF9F5; color: #24382B;">
+                                <i class="bi bi-layers me-2 text-primary"></i> Información Geográfica
+                            </button>
+                        </h2>
+                        <div id="sbColGeo" class="accordion-collapse collapse @(currentController == "Mapa3D" || currentController == "Consultas" || currentController == "Admin" ? "show" : "")" aria-labelledby="sbHeadGeo" data-bs-parent="#accordionSidebarNav">
+                            <div class="accordion-body p-1">
+                                <div class="list-group list-group-flush">
+                                    <a asp-controller="Mapa3D" asp-action="Index" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-box me-2 text-primary"></i> Visualización WebGL (3D)</a>
+                                    <a asp-controller="Consultas" asp-action="Index" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-search me-2 text-secondary"></i> Consultas Catastrales</a>
+                                    @if (isAdmin)
+                                    {
+                                        <div class="dropdown-divider my-1"></div>
+                                        <a asp-controller="Admin" asp-action="CatalogoCapas" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-stack me-2 text-success"></i> Catálogo de Capas</a>
+                                        <a asp-controller="Admin" asp-action="Usuarios" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-people me-2 text-info"></i> Usuarios y Permisos</a>
+                                        <a asp-controller="Admin" asp-action="Bitacora" class="list-group-item list-group-item-action py-2 border-0 rounded"><i class="bi bi-journal-text me-2 text-dark"></i> Bitácora del Sistema</a>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -365,7 +482,7 @@
     <div class="modal fade" id="geoGlobalModal" tabindex="-1" aria-labelledby="geoModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 10px; overflow: hidden;">
-                <div id="geoModalHeader" class="modal-header text-white border-0 py-3" style="background-color: #2563EB;">
+                <div id="geoModalHeader" class="modal-header text-white border-0 py-3" style="background-color: #2E4636;">
                     <h6 class="modal-title fw-bold d-flex align-items-center gap-2 m-0" id="geoModalTitle">
                         <i id="geoModalIcon" class="bi bi-info-circle-fill"></i>
                         <span>Aviso del Sistema</span>
@@ -375,7 +492,7 @@
                 <div class="modal-body p-4 text-dark" id="geoModalBody" style="font-size: 0.94rem; line-height: 1.5; white-space: pre-line;"></div>
                 <div class="modal-footer bg-light border-top py-2 px-3">
                     <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="geoModalCancelBtn" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn btn-sm text-white fw-semibold px-3" id="geoModalOkBtn" style="background-color: #2563EB;">Aceptar</button>
+                    <button type="button" class="btn btn-sm text-white fw-semibold px-3" id="geoModalOkBtn" style="background-color: #2E4636;">Aceptar</button>
                 </div>
             </div>
         </div>

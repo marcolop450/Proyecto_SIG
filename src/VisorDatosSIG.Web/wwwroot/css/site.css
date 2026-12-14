@@ -1,27 +1,64 @@
 :root {
-  --bg-main: #F8FAFC;
+  --bg-main: #FAF9F5;
   --bg-card: #FFFFFF;
-  --bg-card-alt: #F1F5F9;
-  --bg-sidebar: #1E293B;
-  --bg-sidebar-hover: #334155;
-  --bg-sidebar-active: #2563EB;
-  --text-main: #0F172A;
-  --text-muted: #64748B;
-  --text-sidebar: #E2E8F0;
-  --border-color: #E2E8F0;
-  --border-dark: #CBD5E1;
+  --bg-card-alt: #F5F3EC;
+  --bg-sidebar: #24382B;
+  --bg-sidebar-hover: #3E423C;
+  --bg-sidebar-active: #2E4636;
+  --text-main: #2C2D2A;
+  --text-muted: #575A53;
+  --text-sidebar: #E2DFD6;
+  --border-color: #E2DFD6;
+  --border-dark: #DFDBD1;
   
-  --primary: #2563EB;          /* HidroRed SIG Azul Cívico */
-  --primary-hover: #1D4ED8;
-  --accent-gold: #3B82F6;
-  --accent-gold-hover: #2563EB;
+  --primary: #2E4636;          /* HidroRed SIG Azul Cívico */
+  --primary-hover: #1F382B;
+  --accent-gold: #C89D3C;
+  --accent-gold-hover: #2E4636;
   --accent-warm: #D97706;
-  --status-normal: #16A34A;
+  --status-normal: #0D8258;
   --status-corte: #D97706;
   --status-cortado: #DC2626;
   
   --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 4px 10px rgba(15, 23, 42, 0.08);
+  --bs-primary: #2E4636;
+  --bs-primary-rgb: 46, 70, 54;
+  --bs-link-color: #2E4636;
+  --bs-link-hover-color: #1F382B;
+}
+
+/* Armonización Bootstrap con Paleta Chiquitana (Primera Parte) */
+.btn-primary {
+  --bs-btn-bg: #2E4636;
+  --bs-btn-border-color: #2E4636;
+  --bs-btn-hover-bg: #1F382B;
+  --bs-btn-hover-border-color: #1F382B;
+  --bs-btn-active-bg: #1F382B;
+  --bs-btn-active-border-color: #1F382B;
+  --bs-btn-disabled-bg: #575A53;
+  --bs-btn-disabled-border-color: #575A53;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: #2E4636;
+  --bs-btn-border-color: #2E4636;
+  --bs-btn-hover-bg: #2E4636;
+  --bs-btn-hover-border-color: #2E4636;
+  --bs-btn-active-bg: #1F382B;
+  --bs-btn-active-border-color: #1F382B;
+}
+
+.bg-primary {
+  background-color: #2E4636 !important;
+}
+
+.text-primary {
+  color: #2E4636 !important;
+}
+
+.border-primary {
+  border-color: #2E4636 !important;
 }
 
 body {
@@ -355,7 +392,7 @@ body {
    Estilos Navbar Superior Oficial (Diseño VisorDatosSIG)
    ========================================================== */
 .navbar-sig {
-  background-color: #1E3A8A;
+  background-color: #24382B;
   border-bottom: 2px solid var(--accent-gold);
   color: #FFFFFF;
   padding: 0.45rem 1.25rem;
@@ -377,7 +414,7 @@ body {
 .brand-icon-box {
   width: 36px;
   height: 36px;
-  background: linear-gradient(135deg, #2563EB 0%, #1E40AF 100%);
+  background: linear-gradient(135deg, #2E4636 0%, #1F382B 100%);
   border: 1px solid var(--accent-gold);
   border-radius: 6px;
   display: flex;
@@ -420,7 +457,7 @@ body {
 
 .nav-link-sig.active {
   color: #FFFFFF;
-  background-color: #1E40AF;
+  background-color: #1F382B;
   border: 1px solid var(--accent-gold);
   font-weight: 600;
 }
@@ -454,7 +491,7 @@ body {
 }
 
 .btn-sig-chiquitano {
-  background-color: #2563EB;
+  background-color: #2E4636;
   color: #FFFFFF;
   border: 1px solid var(--accent-gold);
   font-weight: 600;
@@ -462,7 +499,7 @@ body {
 }
 
 .btn-sig-chiquitano:hover {
-  background-color: #1E40AF;
+  background-color: #1F382B;
   color: #FFFFFF;
 }
 
@@ -482,7 +519,7 @@ body {
   max-width: 340px;
   height: 100%;
   background-color: #FFFFFF;
-  border-right: 1px solid #E2E8F0;
+  border-right: 1px solid #E2DFD6;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -509,7 +546,7 @@ body {
 
 .result-card-item {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E2DFD6;
   border-radius: 6px;
   padding: 0.55rem 0.75rem;
   margin-bottom: 0.45rem;
@@ -518,8 +555,8 @@ body {
 }
 
 .result-card-item:hover {
-  background-color: #F8FAFC;
-  border-color: #93C5FD;
+  background-color: #FAF9F5;
+  border-color: #C89D3C;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
 }
 
@@ -539,7 +576,7 @@ body {
   background: #FFFFFF;
   border-radius: 8px;
   box-shadow: 0 10px 25px rgba(40, 35, 30, 0.18);
-  border: 1px solid #CBD5E1;
+  border: 1px solid #DFDBD1;
   z-index: 1010;
   overflow: hidden;
   animation: fadeInRight 0.2s ease-out;
@@ -551,7 +588,7 @@ body {
 }
 
 .ficha-header {
-  background: #2563EB;
+  background: #2E4636;
   border-bottom: 2px solid var(--accent-gold);
   color: #FFFFFF;
   padding: 0.65rem 1rem;

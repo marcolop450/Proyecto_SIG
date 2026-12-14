@@ -28,7 +28,7 @@
 
 <!-- Barra de Filtros -->
 <div class="card shadow-sm mb-3" style="background: #FFFFFF; border: 1px solid #E2DFD6;">
-    <div class="card-header py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #F8FAFC; border-bottom: 1px solid #E2DFD6;">
+    <div class="card-header py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #FAF9F5; border-bottom: 1px solid #E2DFD6;">
         <div class="d-flex align-items-center flex-wrap gap-2">
             <span class="fw-bold small text-uppercase" style="color: #4B4E47; letter-spacing: 0.5px;">
                 <i class="bi bi-funnel me-1"></i>
@@ -78,7 +78,7 @@
                 <label for="filtroUV" class="form-label small fw-bold text-muted mb-1">
                     Unidad Vecinal (UV)
                 </label>
-                <select id="filtroUV" class="form-select form-select-sm" style="background: #F8FAFC; border-color: #C9C5B9;">
+                <select id="filtroUV" class="form-select form-select-sm" style="background: #FAF9F5; border-color: #C9C5B9;">
                     <option value="">[ Todas las UVs ]</option>
                     @foreach (var uv in listaUv)
                     {
@@ -99,7 +99,7 @@
                 <label for="filtroMZA" class="form-label small fw-bold text-muted mb-1">
                     Manzana (MZA)
                 </label>
-                <select id="filtroMZA" class="form-select form-select-sm" style="background: #F8FAFC; border-color: #C9C5B9;">
+                <select id="filtroMZA" class="form-select form-select-sm" style="background: #FAF9F5; border-color: #C9C5B9;">
                     <option value="">[ Todas las Manzanas ]</option>
                     @foreach (var mza in listaMza)
                     {
@@ -120,7 +120,7 @@
                 <label for="filtroLote" class="form-label small fw-bold text-muted mb-1">
                     Lote
                 </label>
-                <input type="text" id="filtroLote" list="dlLotes" value="@ViewBag.Lote" class="form-control form-control-sm" placeholder="Todos los lotes" autocomplete="off" style="background: #F8FAFC; border-color: #C9C5B9;" />
+                <input type="text" id="filtroLote" list="dlLotes" value="@ViewBag.Lote" class="form-control form-control-sm" placeholder="Todos los lotes" autocomplete="off" style="background: #FAF9F5; border-color: #C9C5B9;" />
                 <datalist id="dlLotes">
                     @foreach (var lote in listaLotes)
                     {
@@ -134,7 +134,7 @@
                 <label for="filtroEstado" class="form-label small fw-bold text-muted mb-1">
                     Estado de Suministro
                 </label>
-                <select id="filtroEstado" class="form-select form-select-sm" style="background: #F8FAFC; border-color: #C9C5B9;">
+                <select id="filtroEstado" class="form-select form-select-sm" style="background: #FAF9F5; border-color: #C9C5B9;">
                     <option value="">[ Todos los Estados ]</option>
                     <option value="1">Normal (Activo)</option>
                     <option value="2">Para Corte (Mora)</option>
@@ -175,7 +175,7 @@
     </div>
 
     <!-- Barra de Paginación de a 20 -->
-    <div class="card-footer py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #F8FAFC; border-top: 1px solid #E2DFD6;">
+    <div class="card-footer py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: #FAF9F5; border-top: 1px solid #E2DFD6;">
         <div class="small text-muted" id="lblInfoPaginacion">
             Iniciando...
         </div>
@@ -190,7 +190,7 @@
 <div class="modal fade" id="modalCambioEstado" tabindex="-1" aria-labelledby="modalCambioEstadoLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" style="border: 1px solid #C9C5B9;">
-            <div class="modal-header py-2 px-3" style="background: #F8FAFC; border-bottom: 1px solid #E2DFD6;">
+            <div class="modal-header py-2 px-3" style="background: #FAF9F5; border-bottom: 1px solid #E2DFD6;">
                 <h6 class="modal-title fw-bold" id="modalCambioEstadoLabel" style="color: #2C2D2A;">
                     <i class="bi bi-toggles me-1 text-primary"></i>
                     Actualizar Estado de Suministro
@@ -227,7 +227,7 @@
                 </div>
                 <div id="modalAlertError" class="alert alert-danger py-1 px-2 small mb-0" style="display: none;"></div>
             </div>
-            <div class="modal-footer py-2 px-3" style="background: #F8FAFC; border-top: 1px solid #E2DFD6;">
+            <div class="modal-footer py-2 px-3" style="background: #FAF9F5; border-top: 1px solid #E2DFD6;">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                 <button type="button" class="btn btn-sm btn-olive d-flex align-items-center gap-1" id="btnGuardarCambioEstado" onclick="guardarCambioEstado()">
                     <i class="bi bi-check2-circle"></i>
@@ -568,32 +568,50 @@
 
         fetch('/api/suministros/cambiar-estado', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ codFijo: codFijo, nuevoEstado: nuevoEstado, motivo: motivo })
         })
-        .then(res => res.json())
+        .then(async res => {
+            if (res.status === 401 || res.status === 403) {
+                throw new Error('No tiene permisos para modificar estados (requiere Administrador u Operador).');
+            }
+            const ct = res.headers.get('content-type') || '';
+            if (!res.ok) {
+                if (ct.includes('application/json')) {
+                    const errJson = await res.json();
+                    throw new Error(errJson.mensaje || `Error del servidor (HTTP ${res.status}).`);
+                }
+                throw new Error(`Error del servidor (HTTP ${res.status}).`);
+            }
+            if (!ct.includes('application/json')) {
+                throw new Error('La sesión expiró. Vuelva a iniciar sesión.');
+            }
+            return res.json();
+        })
         .then(data => {
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-check2-circle"></i> Guardar Estado';
-            if (data && data.success) {
+            if (data && (data.success || data.exito)) {
                 modalInstance.hide();
+                const descFinal = data.estadoDesc || data.descripcionEstado || 'Actualizado';
                 // Actualizar elemento en memoria inmediatamente
                 const item = datosActuales.find(x => x.codFijo === codFijo);
                 if (item) {
                     item.estado = nuevoEstado;
-                    item.estadoDesc = data.estadoDesc;
+                    item.estadoDesc = descFinal;
                     item.fechaCambioEstado = new Date().toISOString().substring(0, 10);
                 }
                 renderizarPaginaActual();
             } else {
-                alertErr.innerText = data.mensaje || 'Error al actualizar el estado.';
+                alertErr.innerText = (data && data.mensaje) || 'Error al actualizar el estado.';
                 alertErr.style.display = 'block';
             }
         })
         .catch(err => {
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-check2-circle"></i> Guardar Estado';
-            alertErr.innerText = 'Error de conexión con el servidor.';
+            alertErr.innerText = (err && err.message) ? err.message : 'Error de conexión con el servidor.';
             alertErr.style.display = 'block';
         });
     }

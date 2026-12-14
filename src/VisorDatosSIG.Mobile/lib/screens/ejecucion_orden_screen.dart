@@ -72,7 +72,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
           content: Text(
             'GPS simulado en sitio (precisión 4.0 m · distancia ${dist.toStringAsFixed(1)} m).',
           ),
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: const Color(0xFF2E4636),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -133,7 +133,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
           content: Text(
             'GPS obtenido (precisión ${pos.accuracy.toStringAsFixed(1)} m · distancia al destino ${dist.toStringAsFixed(0)} m).',
           ),
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: const Color(0xFF2E4636),
           duration: const Duration(seconds: 3),
         ),
       );
@@ -286,7 +286,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                 Navigator.pop(context, true);
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: const Color(0xFF2E4636),
                 foregroundColor: Colors.white,
               ),
               child: const Text('Continuar a la Bandeja'),
@@ -308,14 +308,14 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF5F3EC),
       appBar: AppBar(
         backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF0F172A),
+        foregroundColor: const Color(0xFF2C2D2A),
         elevation: 0,
         title: Text(
           'Orden ${widget.orden.ordenSecuencia} · ${widget.orden.tipoActividad}',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: Color(0xFF0F172A)),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: Color(0xFF2C2D2A)),
         ),
       ),
       body: SingleChildScrollView(
@@ -338,7 +338,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF64748B),
+                        color: Color(0xFF575A53),
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -348,7 +348,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E293B),
+                        color: Color(0xFF24382B),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -357,7 +357,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF2563EB),
+                        color: Color(0xFF2E4636),
                         fontFamily: 'monospace',
                       ),
                     ),
@@ -382,7 +382,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF64748B),
+                        color: Color(0xFF575A53),
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -394,7 +394,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                         Expanded(
                           child: Text(
                             'Destino: ${widget.orden.destinoLat.toStringAsFixed(6)}, ${widget.orden.destinoLon.toStringAsFixed(6)}',
-                            style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: Color(0xFF1E293B)),
+                            style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: Color(0xFF24382B)),
                           ),
                         ),
                       ],
@@ -405,7 +405,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                         Icon(
                           Icons.my_location,
                           size: 16,
-                          color: _gpsCapturadoEnSitio ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                          color: _gpsCapturadoEnSitio ? const Color(0xFF2E4636) : const Color(0xFF94A3B8),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -416,7 +416,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                             style: TextStyle(
                               fontSize: 12,
                               fontFamily: 'monospace',
-                              color: _gpsCapturadoEnSitio ? const Color(0xFF2563EB) : const Color(0xFFB45309),
+                              color: _gpsCapturadoEnSitio ? const Color(0xFF2E4636) : const Color(0xFFB45309),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -427,14 +427,14 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          const Icon(Icons.straighten, size: 16, color: Color(0xFF2563EB)),
+                          const Icon(Icons.straighten, size: 16, color: Color(0xFF2E4636)),
                           const SizedBox(width: 6),
                           Text(
                             'Distancia al destino: ${_distanciaMetros!.toStringAsFixed(1)} m',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF2563EB),
+                              color: Color(0xFF2E4636),
                               fontFamily: 'monospace',
                             ),
                           ),
@@ -442,7 +442,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                       ),
                     ],
                     const SizedBox(height: 10),
-                    const Text('Modo de ruta para navegación:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                    const Text('Modo de ruta para navegación:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF4F524C))),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
@@ -450,19 +450,19 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                         ChoiceChip(
                           label: const Text('Vehículo', style: TextStyle(fontSize: 11)),
                           selected: _travelMode == 'driving',
-                          selectedColor: const Color(0xFFDBEAFE),
+                          selectedColor: const Color(0xFFE8EFEA),
                           onSelected: (_) => setState(() => _travelMode = 'driving'),
                         ),
                         ChoiceChip(
                           label: const Text('Moto', style: TextStyle(fontSize: 11)),
                           selected: _travelMode == 'two-wheeler',
-                          selectedColor: const Color(0xFFDBEAFE),
+                          selectedColor: const Color(0xFFE8EFEA),
                           onSelected: (_) => setState(() => _travelMode = 'two-wheeler'),
                         ),
                         ChoiceChip(
                           label: const Text('A pie', style: TextStyle(fontSize: 11)),
                           selected: _travelMode == 'walking',
-                          selectedColor: const Color(0xFFDBEAFE),
+                          selectedColor: const Color(0xFFE8EFEA),
                           onSelected: (_) => setState(() => _travelMode = 'walking'),
                         ),
                       ],
@@ -478,8 +478,8 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                                 : const Icon(Icons.gps_fixed, size: 16),
                             label: const Text('OBTENER GPS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF2563EB),
-                              side: const BorderSide(color: Color(0xFF2563EB)),
+                              foregroundColor: const Color(0xFF2E4636),
+                              side: const BorderSide(color: Color(0xFF2E4636)),
                               padding: const EdgeInsets.symmetric(vertical: 10),
                             ),
                           ),
@@ -491,7 +491,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                             icon: const Icon(Icons.navigation, size: 16),
                             label: const Text('NAVEGAR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: const Color(0xFF2E4636),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 10),
                             ),
@@ -520,7 +520,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF64748B),
+                        color: Color(0xFF575A53),
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -560,7 +560,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                             groupValue: _resultado,
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            activeColor: _esReconexion ? const Color(0xFF2563EB) : const Color(0xFFDC2626),
+                            activeColor: _esReconexion ? const Color(0xFF2E4636) : const Color(0xFFDC2626),
                             onChanged: (val) => setState(() => _resultado = val!),
                           ),
                         ),
@@ -613,13 +613,13 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF64748B),
+                            color: Color(0xFF575A53),
                             letterSpacing: 0.5,
                           ),
                         ),
                         Text(
                           'Fotografías: ${_fotosBase64.length}/3',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2E4636)),
                         ),
                       ],
                     ),
@@ -667,8 +667,8 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                         icon: const Icon(Icons.camera_alt, size: 18),
                         label: const Text('TOMAR FOTOGRAFÍA', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5)),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF2563EB),
-                          side: const BorderSide(color: Color(0xFF2563EB)),
+                          foregroundColor: const Color(0xFF2E4636),
+                          side: const BorderSide(color: Color(0xFF2E4636)),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                         ),
                       ),
@@ -693,7 +693,7 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                   style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.6),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: const Color(0xFF2E4636),
                   foregroundColor: Colors.white,
                   elevation: 2,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

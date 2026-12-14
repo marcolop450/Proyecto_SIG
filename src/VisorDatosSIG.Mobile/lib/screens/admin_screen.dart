@@ -61,17 +61,17 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF5F3EC),
       appBar: AppBar(
         title: const Text('Administración del Sistema'),
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: const Color(0xFF2E4636),
         foregroundColor: Colors.white,
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
           labelColor: Colors.white,
-          unselectedLabelColor: const Color(0xFFBFDBFE),
-          indicatorColor: const Color(0xFF2563EB),
+          unselectedLabelColor: const Color(0xFFC5D5CA),
+          indicatorColor: const Color(0xFFC89D3C),
           indicatorWeight: 3,
           tabs: const [
             Tab(icon: Icon(Icons.people_outline, size: 18), text: 'Usuarios'),
@@ -91,7 +91,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
       ),
       body: _loading
           ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF2563EB)),
+              child: CircularProgressIndicator(color: Color(0xFF2E4636)),
             )
           : TabBarView(
               controller: _tabController,
@@ -138,7 +138,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
             final isOperador = roles.toLowerCase().contains('operador');
             final Color roleColor = isAdmin
                 ? const Color(0xFFB45309)
-                : (isOperador ? const Color(0xFF1E40AF) : const Color(0xFF475569));
+                : (isOperador ? const Color(0xFF1F382B) : const Color(0xFF4F524C));
 
             return Card(
               elevation: 0,
@@ -226,7 +226,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
         _buildPerfilCard(
           nombreRol: 'Operador de Campo',
           descripcion: 'Ejecución y registro de operaciones técnicas sobre el padrón.',
-          color: const Color(0xFF1E40AF),
+          color: const Color(0xFF1F382B),
           permisos: [
             'Visor cartográfico interactivo con georreferenciación',
             'Consultas temáticas por UV, Manzana, Lote y Código Fijo',
@@ -240,7 +240,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
         _buildPerfilCard(
           nombreRol: 'Consultor Territorial',
           descripcion: 'Exploración cartográfica y verificación de padrón de servicios.',
-          color: const Color(0xFF475569),
+          color: const Color(0xFF4F524C),
           permisos: [
             'Visualización de capas cartográficas (Manzanas, Lotes, Vías, Medidores)',
             'Búsqueda territorial avanzada y exportación de fichas informativas',
@@ -275,7 +275,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
           tipoGeom: 'MultiPolygon (geometry)',
           srid: 'EPSG:4326 (WGS 84)',
           icono: Icons.grid_view,
-          color: const Color(0xFF2563EB),
+          color: const Color(0xFF2E4636),
         ),
         const SizedBox(height: 10),
 
@@ -295,7 +295,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
           tipoGeom: 'Point (geometry)',
           srid: 'EPSG:4326 (WGS 84)',
           icono: Icons.water_drop,
-          color: const Color(0xFF1E40AF),
+          color: const Color(0xFF1F382B),
         ),
         const SizedBox(height: 10),
 
@@ -380,7 +380,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
             final tipo = b['tipo']?.toString() ?? 'INFO';
             final msg = b['mensaje']?.toString() ?? '';
 
-            Color badgeColor = const Color(0xFF475569);
+            Color badgeColor = const Color(0xFF4F524C);
             if (tipo == 'EXITO') badgeColor = const Color(0xFF065F46);
             if (tipo == 'ADVERTENCIA') badgeColor = const Color(0xFF92400E);
 

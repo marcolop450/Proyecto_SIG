@@ -3,19 +3,19 @@
     ViewData["Title"] = "Dashboard General";
 }
 
-<div class="container-fluid py-3 px-4" style="background-color: #F8FAFC; min-height: calc(100vh - 65px);">
+<div class="container-fluid py-3 px-4" style="background-color: #FAF9F5; min-height: calc(100vh - 65px);">
     <!-- Encabezado HidroRed SIG -->
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-2 border-bottom">
         <div>
-            <h4 class="fw-bold mb-1" style="color: #0F172A; letter-spacing: -0.3px;">
-                <i class="bi bi-bar-chart-fill me-2" style="color: #2563EB;"></i>RESUMEN ESTADÍSTICO - Dashboard General
+            <h4 class="fw-bold mb-1" style="color: #2C2D2A; letter-spacing: -0.3px;">
+                <i class="bi bi-bar-chart-fill me-2" style="color: #2E4636;"></i>RESUMEN ESTADÍSTICO - Dashboard General
             </h4>
             <p class="text-muted small mb-0">
                 Cantidad y porcentaje de códigos fijos por estado hasta la fecha
             </p>
         </div>
         <div class="mt-2 mt-md-0">
-            <span class="badge px-3 py-2 fw-semibold shadow-sm" style="background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-size: 0.85rem;">
+            <span class="badge px-3 py-2 fw-semibold shadow-sm" style="background-color: #F5F3EC; color: #1F382B; border: 1px solid #C5D5CA; font-size: 0.85rem;">
                 <i class="bi bi-clock-history me-1"></i> Actualizado @Model.FechaActualizacion
             </span>
         </div>
@@ -25,17 +25,17 @@
     <div class="row g-3 mb-4">
         <!-- 1. Total Códigos Fijos (Suave Azul Cielo, sin saturación) -->
         <div class="col-12 col-sm-6 col-lg-2">
-            <div class="card h-100 shadow-sm border-0" style="background: #EFF6FF; border: 1px solid #BFDBFE !important; border-left: 4px solid #2563EB !important; border-radius: 10px;">
+            <div class="card h-100 shadow-sm border-0" style="background: #F5F3EC; border: 1px solid #C5D5CA !important; border-left: 4px solid #2E4636 !important; border-radius: 10px;">
                 <div class="card-body p-3 d-flex flex-column justify-content-between">
                     <div class="d-flex justify-content-between align-items-start">
-                        <span class="small fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px; color: #1E40AF;">Total Códigos</span>
-                        <i class="bi bi-geo-alt-fill" style="color: #2563EB;"></i>
+                        <span class="small fw-bold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px; color: #1F382B;">Total Códigos</span>
+                        <i class="bi bi-geo-alt-fill" style="color: #2E4636;"></i>
                     </div>
                     <div class="my-2">
-                        <h3 class="fw-bold mb-0 font-monospace" style="color: #0F172A;">@Model.TotalCodigosFijos.ToString("N0")</h3>
-                        <span class="badge mt-1" style="background: #DBEAFE; color: #1E40AF; font-size: 0.7rem; font-weight: 700;">100 % del registro</span>
+                        <h3 class="fw-bold mb-0 font-monospace" style="color: #2C2D2A;">@Model.TotalCodigosFijos.ToString("N0")</h3>
+                        <span class="badge mt-1" style="background: #E8EFEA; color: #1F382B; font-size: 0.7rem; font-weight: 700;">100 % del registro</span>
                     </div>
-                    <div class="small" style="font-size: 0.72rem; color: #475569;">Padrón catastral activo</div>
+                    <div class="small" style="font-size: 0.72rem; color: #4F524C;">Padrón catastral activo</div>
                 </div>
             </div>
         </div>
@@ -132,7 +132,7 @@
         <div class="col-12 col-lg-6">
             <div class="card shadow-sm border-0 bg-white h-100" style="border-radius: 10px;">
                 <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                    <h6 class="fw-bold mb-0" style="color: #2563EB;">
+                    <h6 class="fw-bold mb-0" style="color: #2E4636;">
                         <i class="bi bi-pie-chart me-2"></i>Distribución porcentual por estado
                     </h6>
                     <span class="badge bg-light text-dark border font-monospace">6,271 Códigos</span>
@@ -142,7 +142,7 @@
                         <canvas id="chartDonaEstados"></canvas>
                         <!-- Texto central dentro de la dona -->
                         <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;">
-                            <div class="fw-bold font-monospace fs-4" style="color: #2563EB;">@Model.TotalCodigosFijos.ToString("N0")</div>
+                            <div class="fw-bold font-monospace fs-4" style="color: #2E4636;">@Model.TotalCodigosFijos.ToString("N0")</div>
                             <div class="text-muted text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.5px;">Códigos Fijos</div>
                         </div>
                     </div>
@@ -161,7 +161,7 @@
         <div class="col-12 col-lg-6">
             <div class="card shadow-sm border-0 bg-white h-100" style="border-radius: 10px;">
                 <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                    <h6 class="fw-bold mb-0" style="color: #2563EB;">
+                    <h6 class="fw-bold mb-0" style="color: #2E4636;">
                         <i class="bi bi-bar-chart-steps me-2"></i>Cantidad por estado operativo
                     </h6>
                     <span class="badge bg-light text-muted border">Comparativa absoluta</span>
@@ -275,7 +275,7 @@
                 },
                 scales: {
                     x: {
-                        grid: { color: '#E2E8F0' },
+                        grid: { color: '#E2DFD6' },
                         ticks: { font: { family: "'Plus Jakarta Sans', sans-serif" } }
                     },
                     y: {

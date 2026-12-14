@@ -156,9 +156,11 @@ public class ApiController : ControllerBase
 
         return Ok(new {
             success = true,
+            exito = true,
             codFijo = dto.CodFijo,
             nuevoEstado = dto.NuevoEstado,
             estadoDesc,
+            descripcionEstado = estadoDesc,
             mensaje = $"Estado actualizado con éxito a {estadoDesc}."
         });
     }

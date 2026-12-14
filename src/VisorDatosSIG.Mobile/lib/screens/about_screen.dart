@@ -6,10 +6,10 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF5F3EC),
       appBar: AppBar(
         title: const Text('Acerca del Sistema'),
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: const Color(0xFF2E4636),
         foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
@@ -92,7 +92,7 @@ class AboutScreen extends StatelessWidget {
           Container(
             width: 20,
             alignment: Alignment.center,
-            child: Text(num, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF2563EB))),
+            child: Text(num, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF2E4636))),
           ),
           const SizedBox(width: 8),
           Expanded(

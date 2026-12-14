@@ -48,13 +48,13 @@ class ProfileScreen extends StatelessWidget {
 
     final Color roleColor = isAdmin
         ? const Color(0xFFB45309)
-        : (isOperador ? const Color(0xFF1E40AF) : const Color(0xFF475569));
+        : (isOperador ? const Color(0xFF1F382B) : const Color(0xFF4F524C));
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF5F3EC),
       appBar: AppBar(
         title: const Text('Perfil de Usuario'),
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: const Color(0xFF2E4636),
         foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
@@ -248,7 +248,7 @@ class ProfileScreen extends StatelessWidget {
           Icon(
             permitido ? Icons.check_circle_outline : Icons.cancel_outlined,
             size: 16,
-            color: permitido ? const Color(0xFF2563EB) : const Color(0xFFB84A39),
+            color: permitido ? const Color(0xFF2E4636) : const Color(0xFFB84A39),
           ),
           const SizedBox(width: 8),
           Expanded(

@@ -62,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF5F3EC),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -77,9 +77,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
+                      color: const Color(0xFFFAF9F5),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFBFDBFE)),
+                      border: Border.all(color: const Color(0xFFC89D3C), width: 1.5),
                     ),
                     child: Column(
                       children: [
@@ -87,13 +87,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           width: 56,
                           height: 56,
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: const Color(0xFF2E4636),
                             shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFBFDBFE), width: 1.5),
+                            border: Border.all(color: const Color(0xFFC89D3C), width: 1.5),
                           ),
                           child: const Icon(
                             Icons.water_drop_rounded,
-                            color: Color(0xFF2563EB),
+                            color: Colors.white,
                             size: 28,
                           ),
                         ),
@@ -102,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           'HidroRed Móvil',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF0F172A),
+                            color: Color(0xFF2C2D2A),
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
                             letterSpacing: -0.4,
@@ -113,7 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           'Operaciones de Campo y Catastro',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF475569),
+                            color: Color(0xFF4F524C),
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                           ),
@@ -223,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ElevatedButton(
                             onPressed: _loading ? null : () => _handleLogin(),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: const Color(0xFF2E4636),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
@@ -271,7 +271,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.badge_outlined, size: 18, color: Color(0xFF2563EB)),
+                              Icon(Icons.badge_outlined, size: 18, color: Color(0xFF2E4636)),
                               SizedBox(width: 8),
                               Text(
                                 'Acceso Rápido por Rol',
@@ -296,7 +296,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             usuario: 'consultor',
                             password: 'Admin123!',
                             descripcion: 'Dashboard, visor y consultas en solo lectura',
-                            badgeColor: const Color(0xFF64748B),
+                            badgeColor: const Color(0xFF575A53),
                             icono: Icons.visibility_outlined,
                           ),
                           const SizedBox(height: 8),
@@ -329,7 +329,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             usuario: 'operador',
                             password: 'Admin123!',
                             descripcion: 'Cortes, reconexiones y control territorial',
-                            badgeColor: const Color(0xFF0284C7),
+                            badgeColor: const Color(0xFFA86B32),
                             icono: Icons.build_outlined,
                           ),
                           const SizedBox(height: 8),
@@ -340,7 +340,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             usuario: 'admin',
                             password: 'Admin123!',
                             descripcion: 'Gestión total, catastro y configuración',
-                            badgeColor: const Color(0xFF2563EB),
+                            badgeColor: const Color(0xFF2E4636),
                             icono: Icons.admin_panel_settings_outlined,
                           ),
                         ],

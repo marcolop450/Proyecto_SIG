@@ -56,8 +56,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final Color roleColor = isAdmin
         ? const Color(0xFFB45309) // Gold / Amber
         : (isOperador
-            ? const Color(0xFF1E40AF) // Deep Blue
-            : const Color(0xFF475569)); // Slate Gray
+            ? const Color(0xFF1F382B) // Deep Blue
+            : const Color(0xFF4F524C)); // Slate Gray
 
     final int totalManzanas = _stats?['totalManzanas'] as int? ?? 863;
     final int totalLotes = _stats?['totalLotes'] as int? ?? 15280;
@@ -65,10 +65,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final int totalVias = _stats?['totalVias'] as int? ?? 578;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF5F3EC),
       appBar: AppBar(
         title: const Text('Inicio · Visor SIG'),
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: const Color(0xFF2E4636),
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -80,7 +80,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _cargarEstadisticas,
-        color: const Color(0xFF2563EB),
+        color: const Color(0xFF2E4636),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
@@ -182,9 +182,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   decoration: InputDecoration(
                     hintText: 'Buscar predio, UV, Mza, Lote o Cód. Fijo...',
                     hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF8C9086)),
-                    prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF2563EB)),
+                    prefixIcon: const Icon(Icons.search, size: 20, color: Color(0xFF2E4636)),
                     suffixIcon: IconButton(
-                      icon: const Icon(Icons.arrow_forward, size: 18, color: Color(0xFF2563EB)),
+                      icon: const Icon(Icons.arrow_forward, size: 18, color: Color(0xFF2E4636)),
                       onPressed: _ejecutarBusqueda,
                     ),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -233,7 +233,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     valor: '1.109 Total',
                     subtitulo: '$totalManzanas registradas en BD',
                     icono: Icons.grid_view_outlined,
-                    color: const Color(0xFF2563EB),
+                    color: const Color(0xFF2E4636),
                     onTap: () => widget.onNavigate(1), // Ir al visor
                   ),
 
@@ -253,7 +253,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     valor: totalCodigosFijos.toString(),
                     subtitulo: 'Medidores de agua potable',
                     icono: Icons.water_drop_outlined,
-                    color: const Color(0xFF1E40AF),
+                    color: const Color(0xFF1F382B),
                     onTap: () => widget.onNavigate(2, filtro: 'CON_SUMINISTRO'),
                   ),
 
@@ -450,7 +450,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.build_outlined, size: 18, color: Color(0xFF1E40AF)),
+                        Icon(Icons.build_outlined, size: 18, color: Color(0xFF1F382B)),
                         SizedBox(width: 8),
                         Text(
                           'Operaciones de Campo (Cuadrilla)',
@@ -465,16 +465,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFDBEAFE),
+                        color: const Color(0xFFE8EFEA),
                         borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFF93C5FD)),
+                        border: Border.all(color: const Color(0xFFC89D3C)),
                       ),
                       child: const Text(
                         'EDICIÓN TÉCNICA',
                         style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E40AF),
+                          color: Color(0xFF1F382B),
                         ),
                       ),
                     ),
@@ -486,7 +486,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
-                    side: const BorderSide(color: Color(0xFF93C5FD), width: 1.2),
+                    side: const BorderSide(color: Color(0xFFC89D3C), width: 1.2),
                   ),
                   color: Colors.white,
                   child: Column(
@@ -537,10 +537,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         leading: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF16A34A).withValues(alpha: 0.1),
+                            color: const Color(0xFF0D8258).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Icon(Icons.check_circle_outline, color: Color(0xFF16A34A), size: 20),
+                          child: const Icon(Icons.check_circle_outline, color: Color(0xFF0D8258), size: 20),
                         ),
                         title: const Text(
                           'Suministros Activos (Estado 1)',
@@ -565,7 +565,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.visibility_outlined, size: 18, color: Color(0xFF475569)),
+                        Icon(Icons.visibility_outlined, size: 18, color: Color(0xFF4F524C)),
                         SizedBox(width: 8),
                         Text(
                           'Consultas y Padrón Territorial',
@@ -580,16 +580,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: const Color(0xFFFAF9F5),
                         borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                        border: Border.all(color: const Color(0xFFDFDBD1)),
                       ),
                       child: const Text(
                         'SOLO LECTURA',
                         style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF475569),
+                          color: Color(0xFF4F524C),
                         ),
                       ),
                     ),
@@ -631,10 +631,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         leading: Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1E40AF).withValues(alpha: 0.1),
+                            color: const Color(0xFF1F382B).withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Icon(Icons.water_drop_outlined, color: Color(0xFF1E40AF), size: 20),
+                          child: const Icon(Icons.water_drop_outlined, color: Color(0xFF1F382B), size: 20),
                         ),
                         title: const Text(
                           'Lotes con Medidor de Agua',
@@ -698,10 +698,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                          color: const Color(0xFF2E4636).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Icon(Icons.map_outlined, color: Color(0xFF2563EB), size: 20),
+                        child: const Icon(Icons.map_outlined, color: Color(0xFF2E4636), size: 20),
                       ),
                       title: const Text(
                         'Visor Cartográfico',
@@ -740,10 +740,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF475569).withValues(alpha: 0.1),
+                          color: const Color(0xFF4F524C).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Icon(Icons.menu_book_outlined, color: Color(0xFF475569), size: 20),
+                        child: const Icon(Icons.menu_book_outlined, color: Color(0xFF4F524C), size: 20),
                       ),
                       title: const Text(
                         'Manual de Usuario y Guía',
@@ -775,7 +775,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF2563EB)),
+                    Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF2E4636)),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
