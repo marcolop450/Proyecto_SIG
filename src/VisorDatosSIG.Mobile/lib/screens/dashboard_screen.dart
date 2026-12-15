@@ -20,11 +20,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    ApiService.dataVersion.addListener(_onExternalDataChanged);
     _cargarEstadisticas();
+  }
+
+  void _onExternalDataChanged() {
+    if (mounted) _cargarEstadisticas();
   }
 
   @override
   void dispose() {
+    ApiService.dataVersion.removeListener(_onExternalDataChanged);
     _searchController.dispose();
     super.dispose();
   }

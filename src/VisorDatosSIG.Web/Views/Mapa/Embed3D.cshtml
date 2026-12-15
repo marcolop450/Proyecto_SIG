@@ -1,0 +1,308 @@
+@{
+    Layout = null;
+    int estadoFiltro = (ViewBag.EstadoFiltro as int?) ?? 0;
+    string usuario = (ViewBag.Usuario as string) ?? "";
+    string tipo = (ViewBag.Tipo as string) ?? "Corte";
+    int? idAsignacion = ViewBag.IdAsignacion as int?;
+    double? lat = ViewBag.Lat as double?;
+    double? lon = ViewBag.Lon as double?;
+    int? codFijo = ViewBag.CodFijo as int?;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Visor 3D WebGL</title>
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" />
+    <style>
+        html, body, #mapEmbed3D {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #FAF9F5;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        .hud-top {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 54px;
+            z-index: 15;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            pointer-events: none;
+        }
+        .hud-pill {
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid #DFDBD1;
+            border-radius: 999px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #2E4636;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+            cursor: pointer;
+        }
+        .hud-pill.active {
+            background: #2E4636;
+            color: #FFFFFF;
+            border-color: #2E4636;
+        }
+        .hud-select {
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid #DFDBD1;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #2E4636;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+        }
+    </style>
+</head>
+<body>
+    <div class="hud-top">
+        <button type="button" class="hud-pill active" id="btnTilt60" onclick="setPitch(58)">Vista 3D (58°)</button>
+        <button type="button" class="hud-pill" id="btnTilt0" onclick="setPitch(0)">Superior (0°)</button>
+        <select id="selBase3D" class="hud-select" onchange="setBase(this.value)">
+            <option value="osm" selected>OSM</option>
+            <option value="topo">Topográfico</option>
+            <option value="esri">Satélite</option>
+            <option value="blanco">Sin fondo</option>
+        </select>
+        <button type="button" class="hud-pill" onclick="resetCamera()">Centrar</button>
+    </div>
+    <div id="mapEmbed3D"></div>
+
+    <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+    <script>
+        const ESTADO_FILTRO = @estadoFiltro;
+        const USUARIO_FILTRO = '@Html.Raw(usuario)';
+        const TIPO_FILTRO = '@Html.Raw(tipo)';
+        const ID_ASIGNACION = @(idAsignacion.HasValue ? idAsignacion.Value.ToString() : "null");
+        const TARGET_LAT = @(lat.HasValue ? lat.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null");
+        const TARGET_LON = @(lon.HasValue ? lon.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null");
+        const TARGET_COD = @(codFijo.HasValue ? codFijo.Value.ToString() : "null");
+
+        const initCenter = (TARGET_LAT !== null && TARGET_LON !== null)
+            ? [TARGET_LON, TARGET_LAT]
+            : [-60.963, -16.377];
+
+        const map = new maplibregl.Map({
+            container: 'mapEmbed3D',
+            style: {
+                version: 8,
+                glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
+                sources: {
+                    'osm-tiles': {
+                        type: 'raster',
+                        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+                        tileSize: 256,
+                        maxzoom: 19
+                    },
+                    'topo-tiles': {
+                        type: 'raster',
+                        tiles: [
+                            'https://a.tile.opentopomap.org/{z}/{x}/{y}.png',
+                            'https://b.tile.opentopomap.org/{z}/{x}/{y}.png'
+                        ],
+                        tileSize: 256,
+                        maxzoom: 17
+                    },
+                    'esri-tiles': {
+                        type: 'raster',
+                        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+                        tileSize: 256,
+                        maxzoom: 18
+                    }
+                },
+                layers: [
+                    { id: 'base-osm', type: 'raster', source: 'osm-tiles', layout: { visibility: 'visible' } },
+                    { id: 'base-topo', type: 'raster', source: 'topo-tiles', layout: { visibility: 'none' } },
+                    { id: 'base-esri', type: 'raster', source: 'esri-tiles', layout: { visibility: 'none' } }
+                ]
+            },
+            center: initCenter,
+            zoom: TARGET_LAT !== null ? 17.2 : 15.2,
+            maxZoom: 21,
+            pitch: 58,
+            bearing: -16,
+            antialias: true
+        });
+
+        map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true, visualizePitch: true }), 'top-right');
+
+        function setPitch(p) {
+            document.getElementById('btnTilt60').classList.toggle('active', p > 0);
+            document.getElementById('btnTilt0').classList.toggle('active', p === 0);
+            map.easeTo({ pitch: p, bearing: p > 0 ? -16 : 0, duration: 450 });
+        }
+
+        function setBase(tipo) {
+            ['osm', 'topo', 'esri'].forEach(k => {
+                if (map.getLayer('base-' + k)) {
+                    map.setLayoutProperty('base-' + k, 'visibility', tipo === k ? 'visible' : 'none');
+                }
+            });
+            if (map.getLayer('layer-vias-3d')) {
+                map.setPaintProperty('layer-vias-3d', 'line-opacity', tipo === 'blanco' ? 0.9 : 0.35);
+            }
+        }
+
+        function resetCamera() {
+            map.flyTo({ center: initCenter, zoom: TARGET_LAT !== null ? 17.2 : 15.2, pitch: 58, bearing: -16 });
+        }
+
+        map.on('load', async () => {
+            try {
+                const lotesRes = await fetch('/api/capas/lotes?limit=15300');
+                const lotes = await lotesRes.json();
+                map.addSource('src-lotes-3d', { type: 'geojson', data: lotes });
+                map.addLayer({
+                    id: 'layer-lotes-extrude',
+                    type: 'fill-extrusion',
+                    source: 'src-lotes-3d',
+                    paint: {
+                        'fill-extrusion-color': '#DFC88A',
+                        'fill-extrusion-height': 5.0,
+                        'fill-extrusion-base': 0,
+                        'fill-extrusion-opacity': 0.52
+                    }
+                });
+                map.addLayer({
+                    id: 'layer-lotes-outline',
+                    type: 'line',
+                    source: 'src-lotes-3d',
+                    paint: { 'line-color': '#B88B2A', 'line-width': 0.8 }
+                });
+            } catch {}
+
+            try {
+                const viasRes = await fetch('/api/capas/vias');
+                const vias = await viasRes.json();
+                map.addSource('src-vias-3d', { type: 'geojson', data: vias });
+                map.addLayer({
+                    id: 'layer-vias-3d',
+                    type: 'line',
+                    source: 'src-vias-3d',
+                    paint: { 'line-color': '#4F524C', 'line-width': 1.5, 'line-opacity': 0.35 }
+                });
+            } catch {}
+
+            if (ESTADO_FILTRO !== 4) {
+                try {
+                    const ptsRes = await fetch('/api/capas/codigosfijos?limit=6500');
+                    const ptsGeo = await ptsRes.json();
+                    const features = (ptsGeo.features || []).filter(f => {
+                        const st = parseInt(f.properties?.estado || f.properties?.Estado || 1);
+                        if (TARGET_COD !== null && parseInt(f.properties?.codFijo || f.properties?.CodFijo) !== TARGET_COD) return false;
+                        if (ESTADO_FILTRO === 1 || ESTADO_FILTRO === 2 || ESTADO_FILTRO === 3) return st === ESTADO_FILTRO;
+                        return true;
+                    });
+                    map.addSource('src-puntos-3d', { type: 'geojson', data: { type: 'FeatureCollection', features } });
+                    map.addLayer({
+                        id: 'layer-puntos-3d',
+                        type: 'circle',
+                        source: 'src-puntos-3d',
+                        paint: {
+                            'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3, 16, 6],
+                            'circle-stroke-width': 1.4,
+                            'circle-stroke-color': '#FFFFFF',
+                            'circle-color': [
+                                'match', ['coalesce', ['get', 'estado'], ['get', 'Estado'], 1],
+                                1, '#5E7A4A',
+                                2, '#C89D3C',
+                                3, '#D9534F',
+                                4, '#7C3AED',
+                                5, '#4F524C',
+                                '#5E7A4A'
+                            ]
+                        }
+                    });
+                    map.on('click', 'layer-puntos-3d', (e) => {
+                        const p = e.features[0].properties || {};
+                        new maplibregl.Popup({ offset: 12 })
+                            .setLngLat(e.lngLat)
+                            .setHTML(`<div style="font-size:12px;"><strong>Cód. ${p.codFijo || p.CodFijo || '-'}</strong><br>${p.nombre || p.Nombre || ''}</div>`)
+                            .addTo(map);
+                    });
+                } catch {}
+            }
+
+            if (ESTADO_FILTRO === 4 && (USUARIO_FILTRO || ID_ASIGNACION)) {
+                try {
+                    const url = ID_ASIGNACION
+                        ? `/api/asignaciones/${ID_ASIGNACION}/detalle`
+                        : `/api/asignaciones/ruta-vial?usuario=${encodeURIComponent(USUARIO_FILTRO)}&tipo=${encodeURIComponent(TIPO_FILTRO)}`;
+                    const rRes = await fetch(url);
+                    const rData = await rRes.json();
+                    const coords = rData.coordenadasRuta || [];
+                    const puntos = rData.puntos || [];
+                    if (coords.length > 1) {
+                        const lineLngLat = coords.map(c => [c[1], c[0]]);
+                        map.addSource('src-ruta-3d', {
+                            type: 'geojson',
+                            data: { type: 'Feature', geometry: { type: 'LineString', coordinates: lineLngLat } }
+                        });
+                        map.addLayer({
+                            id: 'layer-ruta-3d',
+                            type: 'line',
+                            source: 'src-ruta-3d',
+                            paint: { 'line-color': '#2E4636', 'line-width': 5, 'line-opacity': 0.9 }
+                        });
+                    }
+                    const bounds = new maplibregl.LngLatBounds();
+                    const defaultColor = TIPO_FILTRO.toLowerCase().startsWith('recon') ? '#7C3AED' : '#2E4636';
+                    const conectores = [];
+                    puntos.forEach(p => {
+                        bounds.extend([p.longitud, p.latitud]);
+                        if (p.accesoCalleLat && p.accesoCalleLon) {
+                            conectores.push({
+                                type: 'Feature',
+                                geometry: {
+                                    type: 'LineString',
+                                    coordinates: [[p.accesoCalleLon, p.accesoCalleLat], [p.longitud, p.latitud]]
+                                }
+                            });
+                        }
+                        const st = p.estado || 'Pendiente';
+                        const pinColor = (st === 'Cortado' || st === 'Reconectado')
+                            ? '#15803D'
+                            : (st === 'Observado' ? '#DC2626' : defaultColor);
+                        const el = document.createElement('div');
+                        el.style.cssText = `background:${pinColor};color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4);`;
+                        el.innerText = p.ordenSecuencia;
+                        new maplibregl.Marker({ element: el })
+                            .setLngLat([p.longitud, p.latitud])
+                            .setPopup(new maplibregl.Popup({ offset: 12 }).setHTML(`<strong>#${p.ordenSecuencia} · Cód. ${p.codFijo}</strong><br>${p.nombreTitular}<br>Estado: <strong>${st}</strong>`))
+                            .addTo(map);
+                    });
+                    if (conectores.length > 0) {
+                        map.addSource('src-conectores-3d', {
+                            type: 'geojson',
+                            data: { type: 'FeatureCollection', features: conectores }
+                        });
+                        map.addLayer({
+                            id: 'layer-conectores-3d',
+                            type: 'line',
+                            source: 'src-conectores-3d',
+                            paint: { 'line-color': defaultColor, 'line-width': 2.2, 'line-dasharray': [2, 2], 'line-opacity': 0.85 }
+                        });
+                    }
+                    if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 60, pitch: 58 });
+                } catch {}
+            }
+
+            if (TARGET_LAT !== null && TARGET_LON !== null) {
+                new maplibregl.Marker({ color: '#DC2626' }).setLngLat([TARGET_LON, TARGET_LAT]).addTo(map);
+            }
+        });
+    </script>
+</body>
+</html>

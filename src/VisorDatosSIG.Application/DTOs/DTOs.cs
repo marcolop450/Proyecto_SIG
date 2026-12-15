@@ -100,6 +100,7 @@ public class CalcularRutaRequestDto
 public class PuntoRutaDto
 {
     public int IdDetalle { get; set; }
+    public int IdAsignacion { get; set; }
     public int OrdenSecuencia { get; set; }
     public int? IdCodigo { get; set; }
     public int? CodFijo { get; set; }
@@ -110,8 +111,45 @@ public class PuntoRutaDto
     public double AccesoCalleLon { get; set; }
     public int IndiceVerticeRuta { get; set; }
     public string? Estado { get; set; }
+    public int? LecturaMedidor { get; set; }
+    public string? Observacion { get; set; }
+    public DateTime? FechaEjecucion { get; set; }
     public double DistanciaTramoM { get; set; }
     public double DistanciaAcumuladaM { get; set; }
+}
+
+public class AsignacionResumenDto
+{
+    public int IdAsignacion { get; set; }
+    public int IdUsuario { get; set; }
+    public string UsuarioTecnico { get; set; } = string.Empty;
+    public string NombreTecnico { get; set; } = string.Empty;
+    public string TipoActividad { get; set; } = "Corte";
+    public DateTime FechaAsignacion { get; set; }
+    public DateTime? FechaInicio { get; set; }
+    public DateTime? FechaFin { get; set; }
+    public string Estado { get; set; } = "Pendiente";
+    public int TotalPuntos { get; set; }
+    public int Completados { get; set; }
+    public int Pendientes { get; set; }
+    public int Observados { get; set; }
+    public double DistanciaTotalM { get; set; }
+    public double PuntoPartidaLat { get; set; }
+    public double PuntoPartidaLon { get; set; }
+}
+
+public class AsignacionDetalleDto
+{
+    public AsignacionResumenDto Asignacion { get; set; } = new();
+    public List<PuntoRutaDto> Puntos { get; set; } = new();
+    public List<double[]> CoordenadasRuta { get; set; } = new();
+    public double DistanciaTotalM { get; set; }
+    public int TiempoEstimadoMinutos { get; set; }
+}
+
+public class CompletarAsignacionRequestDto
+{
+    public string? Observacion { get; set; }
 }
 
 public class RutaCalculadaDto
@@ -149,8 +187,10 @@ public class MonitoreoRecorridoDto
     public double DistanciaTotalM { get; set; } = 2584.0;
     public string NombreTrabajador { get; set; } = "Pedro";
     public string Actividad { get; set; } = "Corte";
+    public int? IdAsignacion { get; set; }
     public string UltimaPosicionFecha { get; set; } = "2026-09-26 08:59:00";
     public List<PosicionGpsDto> Posiciones { get; set; } = new();
+    public List<PuntoRutaDto> PuntosAsignados { get; set; } = new();
     public List<double[]> CoordenadasRutaVial { get; set; } = new();
 }
 

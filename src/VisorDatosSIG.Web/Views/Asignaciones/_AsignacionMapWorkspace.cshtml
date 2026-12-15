@@ -1,0 +1,923 @@
+@{
+    string tipoActividad = ViewData["TipoActividad"]?.ToString() ?? "Corte";
+    bool esReconexion = tipoActividad.Equals("Reconexion", StringComparison.OrdinalIgnoreCase);
+    string tituloPanel = ViewData["TituloPanel"]?.ToString() ?? (esReconexion ? "Asignación de reconexión" : "Asignación de cortes");
+    string descPanel = ViewData["DescPanel"]?.ToString() ?? (esReconexion
+        ? "Seleccione al reconectador, marque el punto de partida e indique la cantidad de códigos cortados para una nueva asignación."
+        : "Seleccione al cortador, marque el punto de partida e indique la cantidad de códigos para una nueva asignación.");
+    string labelSelect = esReconexion ? "Usuario reconectador" : "Usuario cortador";
+    string rutaEjecucion = esReconexion ? "/Ejecucion/Reconexiones" : "/Ejecucion/Cortes";
+    var tecnicos = ViewBag.Tecnicos as List<string> ?? new List<string> { esReconexion ? "Juan" : "Pedro" };
+    string colorRuta = esReconexion ? "#7C3AED" : "#2E4636";
+}
+
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" />
+<style>
+    .asig-shell { min-height: calc(100vh - 65px); background: #FAF9F5; }
+    .asig-sidebar { width: 100%; z-index: 10; background: #FFFFFF; }
+    .asig-map-wrap { min-height: 62vh; height: 62vh; background: #FAF9F5; }
+    #mapAsigWebGL, .maplibregl-map { width: 100%; height: 100%; background: #FAF9F5; }
+    .asig-tab-btn.active {
+        background-color: #2E4636 !important;
+        color: #FFFFFF !important;
+        border-color: #2E4636 !important;
+    }
+    .btn-mode-asig.active {
+        background-color: #2E4636 !important;
+        color: #FFFFFF !important;
+        border-color: #2E4636 !important;
+    }
+    .asig-lote-card {
+        transition: all 0.15s ease;
+        border-color: #DFDBD1 !important;
+        cursor: pointer;
+    }
+    .asig-lote-card:hover {
+        border-color: #C89D3C !important;
+        background: #FAF9F5 !important;
+    }
+    .asig-lote-card.selected {
+        border-color: #2E4636 !important;
+        box-shadow: 0 0 0 2px rgba(46, 70, 54, 0.16);
+    }
+    @@media (min-width: 992px) {
+        .asig-shell { height: calc(100vh - 65px); overflow: hidden; }
+        .asig-sidebar { width: 410px; min-width: 360px; height: 100%; overflow-y: auto; }
+        .asig-map-wrap { height: 100%; }
+    }
+</style>
+
+<div class="d-flex flex-column flex-lg-row w-100 position-relative asig-shell">
+    <!-- Barra colapsable en móvil -->
+    <div class="d-flex d-lg-none justify-content-between align-items-center px-3 py-2 bg-white border-bottom shadow-sm">
+        <span class="fw-bold small" style="color: #2E4636;">
+            <i class="bi bi-compass-fill me-1"></i> @tituloPanel
+        </span>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarAsig" aria-expanded="true" aria-controls="sidebarAsig">
+            <i class="bi bi-sliders me-1"></i> Panel y asignaciones
+        </button>
+    </div>
+
+    <!-- Panel Lateral Izquierdo -->
+    <aside id="sidebarAsig" class="collapse show d-lg-flex flex-column border-end shadow-sm asig-sidebar">
+        <div class="p-3 border-bottom d-none d-lg-block" style="background: #FAF9F5;">
+            <div class="fw-bold small text-uppercase" style="color: #2E4636; letter-spacing: 0.5px;">
+                <i class="bi bi-diagram-3-fill me-1"></i> PLANIFICACIÓN OPERATIVA
+            </div>
+            <h5 class="fw-bold text-dark mb-1" style="font-size: 1.08rem;">@tituloPanel</h5>
+            <p class="text-muted small mb-0" style="font-size: 0.77rem; line-height: 1.35;">
+                @descPanel
+            </p>
+        </div>
+
+        <!-- Selector de Pestaña -->
+        <div class="px-3 pt-2 pb-2 border-bottom bg-white">
+            <div class="btn-group w-100" role="group">
+                <button type="button" id="btnTabNueva" class="btn btn-sm btn-outline-secondary asig-tab-btn active" onclick="cambiarTabAsig('nueva')">
+                    <i class="bi bi-plus-circle me-1"></i> Nueva Asignación
+                </button>
+                <button type="button" id="btnTabLista" class="btn btn-sm btn-outline-secondary asig-tab-btn" onclick="cambiarTabAsig('lista')">
+                    <i class="bi bi-list-task me-1"></i> Guardadas (<span id="lblTotalGuardadas">0</span>)
+                </button>
+            </div>
+        </div>
+
+        <!-- TAB 1: Nueva Asignación -->
+        <div id="tabPanelNueva" class="d-flex flex-column flex-grow-1">
+            <div class="p-3 border-bottom">
+                <div class="mb-3">
+                    <label for="selTecnicoAsig" class="form-label small fw-bold text-muted mb-1">@labelSelect</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <select id="selTecnicoAsig" class="form-select form-select-sm" style="background: #FAF9F5; border-color: #DFDBD1;" onchange="cambiarTecnico()">
+                            @foreach (var t in tecnicos)
+                            {
+                                <option value="@t">@t</option>
+                            }
+                        </select>
+                        <span id="badgePendientes" class="badge bg-warning text-dark py-2 px-2 text-nowrap" style="font-size: 0.72rem; border: 1px solid #FDE68A;">
+                            Pendientes: 0
+                        </span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="txtCantidadCodigos" class="form-label small fw-bold text-muted mb-1">Cantidad de códigos a asignar</label>
+                    <input type="number" id="txtCantidadCodigos" class="form-control form-control-sm" value="6" min="1" max="50" style="border-color: #DFDBD1;" />
+                    <div class="form-text" style="font-size: 0.7rem;">
+                        Crea una asignación independiente sin sobrescribir las anteriores.
+                    </div>
+                </div>
+
+                <div class="card p-2 mb-3 border" style="border-radius: 8px; background: #FAF9F5; border-color: #DFDBD1 !important;">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.71rem;">
+                            <i class="bi bi-geo-alt-fill text-success"></i> Punto de partida
+                        </span>
+                        <button type="button" class="btn btn-link p-0 text-decoration-none small" style="color: #2E4636; font-size: 0.74rem;" onclick="centrarPuntoPartida()">Centrar</button>
+                    </div>
+                    <div class="font-monospace small text-dark fw-bold" id="lblCoordsPartida">
+                        -16.37971016, -60.96092220
+                    </div>
+                    <div class="small text-muted" style="font-size: 0.71rem;">Clic en el mapa o arrastre el pin para mover</div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="button" id="btnCalcularRuta" class="btn btn-sm btn-primary py-2 d-flex align-items-center justify-content-center gap-2 shadow-sm" style="background-color: #2E4636; border-color: #2E4636;" onclick="calcularRutaOptima()">
+                        <i class="bi bi-diagram-3-fill"></i>
+                        <span>Calcular ruta óptima (Dijkstra)</span>
+                    </button>
+                    <button type="button" id="btnGuardarAsignacion" class="btn btn-sm btn-outline-success py-2 d-flex align-items-center justify-content-center gap-2" onclick="guardarAsignacion()" disabled>
+                        <i class="bi bi-check2-circle"></i>
+                        <span>Guardar asignación</span>
+                    </button>
+                </div>
+
+                <div id="alertCalculo" class="alert alert-success py-2 px-3 small mt-3 mb-0" style="display: none; font-size: 0.76rem; border-radius: 6px;">
+                    <i class="bi bi-check-circle-fill me-1 text-success"></i>
+                    <span id="txtAlertaCalculo"></span>
+                </div>
+            </div>
+
+            <div class="p-3 flex-grow-1 d-flex flex-column" style="min-height: 220px;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-bold text-muted text-uppercase" style="font-size: 0.73rem;">
+                        Secuencia calculada / seleccionada
+                    </span>
+                    <span id="lblContadorRuta" class="badge bg-light text-dark border font-monospace" style="font-size: 0.72rem;">0 puntos</span>
+                </div>
+                <div id="listaStopsRuta" class="flex-grow-1 overflow-y-auto" style="max-height: 360px;">
+                    <div class="text-center text-muted py-4 small">
+                        Calcule una nueva ruta o seleccione una asignación guardada para ver sus puntos.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: Listado de Asignaciones Guardadas -->
+        <div id="tabPanelLista" class="p-3 flex-grow-1 flex-column" style="display: none; overflow-y: auto;">
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label small fw-bold text-muted mb-1">Técnico</label>
+                    <select id="selFiltroListaTec" class="form-select form-select-sm" style="border-color: #DFDBD1;" onchange="cargarListadoAsignaciones()">
+                        <option value="">Todos</option>
+                        @foreach (var t in tecnicos)
+                        {
+                            <option value="@t">@t</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-bold text-muted mb-1">Estado</label>
+                    <select id="selFiltroListaEst" class="form-select form-select-sm" style="border-color: #DFDBD1;" onchange="cargarListadoAsignaciones()">
+                        <option value="">Todos</option>
+                        <option value="En Curso">En Curso</option>
+                        <option value="Pendiente">Pendiente</option>
+                        <option value="Finalizado">Finalizado</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="contenedorAsignacionesGuardadas" class="d-flex flex-column gap-2">
+                <div class="text-center text-muted py-4 small">Cargando asignaciones...</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Contenedor del Mapa MapLibre 2D/3D WebGL -->
+    <div class="flex-grow-1 position-relative asig-map-wrap">
+        <!-- Controles superiores: Instrucción + Vista 2D/3D + Mapa base -->
+        <div class="position-absolute d-flex flex-wrap align-items-center gap-2" style="top: 12px; left: 54px; right: 12px; z-index: 20; pointer-events: none;">
+            <div class="bg-white border rounded px-2 py-1 shadow-sm small fw-semibold d-none d-md-inline-flex align-items-center gap-1" style="color: #2E4636; border-color: #DFDBD1 !important; pointer-events: auto;">
+                <i class="bi bi-cursor-fill text-success"></i> Clic en mapa para punto de partida · Clic derecho arrastra en 3D
+            </div>
+
+            <div class="btn-group btn-group-sm shadow-sm bg-white rounded" style="pointer-events: auto;">
+                <button type="button" id="btnAsig2D" class="btn btn-outline-secondary btn-mode-asig" onclick="setModoMapaAsig('2D')">2D</button>
+                <button type="button" id="btnAsig3D" class="btn btn-outline-secondary btn-mode-asig active" onclick="setModoMapaAsig('3D')">3D WebGL</button>
+            </div>
+
+            <div class="btn-group btn-group-sm shadow-sm bg-white rounded" style="pointer-events: auto;">
+                <button type="button" class="btn btn-outline-secondary" onclick="setInclinacionAsig(58)" title="Vista inclinada 3D">Inclinada</button>
+                <button type="button" class="btn btn-outline-secondary" onclick="setInclinacionAsig(0)" title="Vista superior">Superior</button>
+            </div>
+
+            <select id="selMapaBaseAsig" class="form-select form-select-sm shadow-sm" style="width: auto; pointer-events: auto; border-color: #DFDBD1; background: #FFFFFF;" onchange="cambiarBaseAsig(this.value)">
+                <option value="osm" selected>OpenStreetMap</option>
+                <option value="topo">OpenTopoMap</option>
+                <option value="esri">Satélite Esri</option>
+                <option value="blanco">Sin fondo</option>
+            </select>
+        </div>
+
+        <!-- Tarjeta flotante métricas y reproducción punto a punto -->
+        <div id="cardMetricasRuta" class="position-absolute shadow-sm p-2 bg-white border rounded small" style="bottom: 24px; right: 14px; z-index: 20; display: none; min-width: 235px; border-color: #DFDBD1 !important;">
+            <div class="fw-bold text-dark small" id="lblMetricaDistancia">Distancia: -</div>
+            <div class="text-muted small mb-2" id="lblMetricaTiempo">Tiempo est: - (Vel: 20 km/h)</div>
+            <div class="d-flex align-items-center gap-1 pt-1 border-top">
+                <button type="button" id="btnAnimToggle" class="btn btn-sm btn-primary py-0 px-2" style="background-color: #2E4636; border-color: #2E4636; font-size: 0.72rem;" onclick="toggleAnimacionRuta()">
+                    <i class="bi bi-pause-fill" id="iconAnimToggle"></i> <span id="lblAnimToggle">Pausar</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.72rem;" onclick="reiniciarAnimacionRuta()" title="Repetir recorrido">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>
+                <select id="selVelAnimRuta" class="form-select form-select-sm py-0 px-1" style="font-size: 0.7rem; width: 58px;" onchange="cambiarVelocidadAnimRuta(this.value)">
+                    <option value="1">1x</option>
+                    <option value="2">2x</option>
+                    <option value="4">4x</option>
+                </select>
+            </div>
+            <div class="small fw-semibold mt-1" id="lblStopAnimado" style="font-size: 0.72rem; color: #2E4636;"></div>
+        </div>
+
+        <div id="mapAsigWebGL"></div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+<script>
+    const TIPO_ACTIVIDAD = '@tipoActividad';
+    const RUTA_EJECUCION = '@rutaEjecucion';
+    const COLOR_RUTA = '@colorRuta';
+    let mapAsig = null;
+    let markerPartida = null;
+    let stopMarkers = [];
+    let animMarker = null;
+    let startLat = -16.37971016;
+    let startLon = -60.96092220;
+    let modoActual = '3D';
+    let rutaCalculadaActual = null;
+    let lotesGeoData = null;
+
+    // Estado de animación suave por coordenadas de calle
+    let animState = {
+        coords: [], // [lat, lon]
+        cumDist: [],
+        totalDist: 0,
+        stopVerts: [],
+        puntos: [],
+        curDist: 0,
+        playing: false,
+        speedMult: 1,
+        rafId: null,
+        lastTs: 0,
+        lastStopReported: -1
+    };
+
+    document.addEventListener("DOMContentLoaded", function () {
+        initMapLibreAsig();
+        cambiarTecnico();
+        cargarListadoAsignaciones();
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const verId = urlParams.get('idAsignacion');
+        if (verId) {
+            setTimeout(() => verAsignacionGuardada(parseInt(verId, 10), true), 450);
+        }
+    });
+
+    function cambiarTabAsig(tab) {
+        const esNueva = tab === 'nueva';
+        document.getElementById('tabPanelNueva').style.display = esNueva ? 'flex' : 'none';
+        document.getElementById('tabPanelLista').style.display = esNueva ? 'none' : 'flex';
+        document.getElementById('btnTabNueva').classList.toggle('active', esNueva);
+        document.getElementById('btnTabLista').classList.toggle('active', !esNueva);
+        if (!esNueva) cargarListadoAsignaciones();
+    }
+
+    function initMapLibreAsig() {
+        mapAsig = new maplibregl.Map({
+            container: 'mapAsigWebGL',
+            style: {
+                version: 8,
+                glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
+                sources: {
+                    'osm-tiles': {
+                        type: 'raster',
+                        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+                        tileSize: 256,
+                        maxzoom: 19,
+                        attribution: '&copy; OpenStreetMap'
+                    },
+                    'topo-tiles': {
+                        type: 'raster',
+                        tiles: [
+                            'https://a.tile.opentopomap.org/{z}/{x}/{y}.png',
+                            'https://b.tile.opentopomap.org/{z}/{x}/{y}.png',
+                            'https://c.tile.opentopomap.org/{z}/{x}/{y}.png'
+                        ],
+                        tileSize: 256,
+                        maxzoom: 17,
+                        attribution: '&copy; OpenTopoMap'
+                    },
+                    'esri-tiles': {
+                        type: 'raster',
+                        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+                        tileSize: 256,
+                        maxzoom: 18,
+                        attribution: '&copy; Esri World Imagery'
+                    }
+                },
+                layers: [
+                    { id: 'base-osm', type: 'raster', source: 'osm-tiles', layout: { visibility: 'visible' } },
+                    { id: 'base-topo', type: 'raster', source: 'topo-tiles', layout: { visibility: 'none' } },
+                    { id: 'base-esri', type: 'raster', source: 'esri-tiles', layout: { visibility: 'none' } }
+                ]
+            },
+            center: [startLon, startLat],
+            zoom: 15.2,
+            maxZoom: 21,
+            pitch: 58,
+            bearing: -16,
+            antialias: true
+        });
+
+        mapAsig.addControl(new maplibregl.NavigationControl({
+            showCompass: true,
+            showZoom: true,
+            visualizePitch: true
+        }), 'top-left');
+
+        const startEl = document.createElement('div');
+        startEl.innerHTML = `<div style="background:#2E4636;color:#fff;width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,0.35);"><i class="bi bi-house-door-fill" style="transform:rotate(45deg);font-size:13px;"></i></div>`;
+        markerPartida = new maplibregl.Marker({ element: startEl, draggable: true, anchor: 'bottom' })
+            .setLngLat([startLon, startLat])
+            .addTo(mapAsig);
+
+        markerPartida.on('dragend', () => {
+            const p = markerPartida.getLngLat();
+            actualizarPuntoPartida(p.lat, p.lng);
+        });
+
+        mapAsig.on('click', (e) => {
+            actualizarPuntoPartida(e.lngLat.lat, e.lngLat.lng);
+        });
+
+        mapAsig.on('load', () => {
+            // Lotes catastrales 2D + Extrusión 3D
+            fetch('/api/capas/lotes?limit=15300')
+                .then(r => r.json())
+                .then(data => {
+                    lotesGeoData = data;
+                    if (!mapAsig.getSource('src-asig-lotes')) {
+                        mapAsig.addSource('src-asig-lotes', { type: 'geojson', data });
+                        mapAsig.addLayer({
+                            id: 'layer-asig-lotes-2d',
+                            type: 'fill',
+                            source: 'src-asig-lotes',
+                            paint: { 'fill-color': '#C89D3C', 'fill-opacity': 0.14 }
+                        });
+                        mapAsig.addLayer({
+                            id: 'layer-asig-lotes-3d',
+                            type: 'fill-extrusion',
+                            source: 'src-asig-lotes',
+                            layout: { visibility: modoActual === '3D' ? 'visible' : 'none' },
+                            paint: {
+                                'fill-extrusion-color': '#DFC88A',
+                                'fill-extrusion-height': 4.5,
+                                'fill-extrusion-base': 0,
+                                'fill-extrusion-opacity': 0.45
+                            }
+                        });
+                        mapAsig.addLayer({
+                            id: 'layer-asig-lotes-line',
+                            type: 'line',
+                            source: 'src-asig-lotes',
+                            paint: { 'line-color': '#B88B2A', 'line-width': 0.8, 'line-opacity': 0.7 }
+                        });
+                    }
+                }).catch(() => {});
+
+            // Red vial dbo.Vias
+            fetch('/api/capas/vias')
+                .then(r => r.json())
+                .then(data => {
+                    if (!mapAsig.getSource('src-asig-vias')) {
+                        mapAsig.addSource('src-asig-vias', { type: 'geojson', data });
+                        mapAsig.addLayer({
+                            id: 'layer-asig-vias',
+                            type: 'line',
+                            source: 'src-asig-vias',
+                            paint: { 'line-color': '#4F524C', 'line-width': 1.4, 'line-opacity': 0.35 }
+                        });
+                    }
+                }).catch(() => {});
+
+            // Capas de ruta calculada / progreso animado / conectores
+            mapAsig.addSource('src-ruta-base', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+            mapAsig.addLayer({
+                id: 'layer-ruta-base',
+                type: 'line',
+                source: 'src-ruta-base',
+                layout: { 'line-join': 'round', 'line-cap': 'round' },
+                paint: { 'line-color': COLOR_RUTA, 'line-width': 4, 'line-opacity': 0.32 }
+            });
+
+            mapAsig.addSource('src-ruta-progreso', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+            mapAsig.addLayer({
+                id: 'layer-ruta-progreso',
+                type: 'line',
+                source: 'src-ruta-progreso',
+                layout: { 'line-join': 'round', 'line-cap': 'round' },
+                paint: { 'line-color': '#C89D3C', 'line-width': 5, 'line-opacity': 0.95 }
+            });
+
+            mapAsig.addSource('src-ruta-conectores', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+            mapAsig.addLayer({
+                id: 'layer-ruta-conectores',
+                type: 'line',
+                source: 'src-ruta-conectores',
+                paint: { 'line-color': COLOR_RUTA, 'line-width': 2, 'line-dasharray': [2, 2], 'line-opacity': 0.85 }
+            });
+        });
+
+        window.addEventListener('resize', () => mapAsig && mapAsig.resize());
+    }
+
+    function setModoMapaAsig(modo) {
+        modoActual = modo;
+        document.getElementById('btnAsig2D').classList.toggle('active', modo === '2D');
+        document.getElementById('btnAsig3D').classList.toggle('active', modo === '3D');
+        if (!mapAsig) return;
+        const es3D = modo === '3D';
+        if (mapAsig.getLayer('layer-asig-lotes-3d')) {
+            mapAsig.setLayoutProperty('layer-asig-lotes-3d', 'visibility', es3D ? 'visible' : 'none');
+        }
+        mapAsig.easeTo({ pitch: es3D ? 58 : 0, bearing: es3D ? -16 : 0, duration: 500 });
+    }
+
+    function setInclinacionAsig(pitchVal) {
+        if (!mapAsig) return;
+        setModoMapaAsig(pitchVal > 0 ? '3D' : '2D');
+        mapAsig.easeTo({ pitch: pitchVal, duration: 450 });
+    }
+
+    function cambiarBaseAsig(tipo) {
+        if (!mapAsig) return;
+        ['osm', 'topo', 'esri'].forEach(k => {
+            const id = 'base-' + k;
+            if (mapAsig.getLayer(id)) {
+                mapAsig.setLayoutProperty(id, 'visibility', tipo === k ? 'visible' : 'none');
+            }
+        });
+        if (mapAsig.getLayer('layer-asig-vias')) {
+            mapAsig.setPaintProperty('layer-asig-vias', 'line-opacity', tipo === 'blanco' ? 0.85 : 0.35);
+        }
+    }
+
+    function actualizarPuntoPartida(lat, lon) {
+        startLat = parseFloat(lat.toFixed(8));
+        startLon = parseFloat(lon.toFixed(8));
+        if (markerPartida) markerPartida.setLngLat([startLon, startLat]);
+        document.getElementById('lblCoordsPartida').innerText = `${startLat}, ${startLon}`;
+    }
+
+    function centrarPuntoPartida() {
+        if (mapAsig) mapAsig.flyTo({ center: [startLon, startLat], zoom: 16 });
+    }
+
+    function cambiarTecnico() {
+        const tecnico = document.getElementById('selTecnicoAsig').value;
+        const badge = document.getElementById('badgePendientes');
+        fetch(`/api/asignaciones/pendientes?usuario=${encodeURIComponent(tecnico)}&tipo=${encodeURIComponent(TIPO_ACTIVIDAD)}`)
+            .then(r => r.json())
+            .then(data => {
+                const count = Array.isArray(data) ? data.length : 0;
+                badge.innerText = `Pendientes: ${count}`;
+                badge.className = count > 0
+                    ? "badge bg-warning text-dark py-2 px-2 text-nowrap"
+                    : "badge bg-secondary text-white py-2 px-2 text-nowrap";
+            })
+            .catch(() => { badge.innerText = 'Pendientes: 0'; });
+    }
+
+    function calcularRutaOptima() {
+        const btn = document.getElementById('btnCalcularRuta');
+        const alertBox = document.getElementById('alertCalculo');
+        const txtAlert = document.getElementById('txtAlertaCalculo');
+        const btnGuardar = document.getElementById('btnGuardarAsignacion');
+        const cantidad = parseInt(document.getElementById('txtCantidadCodigos').value) || 6;
+        const tecnico = document.getElementById('selTecnicoAsig').value;
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Calculando sobre dbo.Vias...';
+
+        fetch('/api/rutas/calcular', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                PuntoPartidaLat: startLat,
+                PuntoPartidaLon: startLon,
+                TipoActividad: TIPO_ACTIVIDAD,
+                UsuarioTecnico: tecnico,
+                CantidadCodigos: cantidad
+            })
+        })
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-diagram-3-fill"></i> <span>Calcular ruta óptima (Dijkstra)</span>';
+            if (!data || !data.puntos || data.puntos.length === 0) {
+                GeoModal.show("No se encontraron códigos disponibles sin asignación activa para calcular.", "Sin puntos disponibles", "warning");
+                return;
+            }
+            rutaCalculadaActual = data;
+            txtAlert.innerText = data.mensaje || "Ruta calculada sobre dbo.Vias. Revise y guarde.";
+            alertBox.style.display = "block";
+            btnGuardar.disabled = false;
+            renderizarListaStops(data.puntos);
+            renderizarRutaMapLibre(data.puntos, data.coordenadasRuta, data.distanciaTotalM, data.tiempoEstimadoMinutos);
+        })
+        .catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-diagram-3-fill"></i> <span>Calcular ruta óptima (Dijkstra)</span>';
+            GeoModal.show("Error calculando ruta con Dijkstra.", "Error", "danger");
+        });
+    }
+
+    function renderizarListaStops(puntos) {
+        const cont = document.getElementById('listaStopsRuta');
+        document.getElementById('lblContadorRuta').innerText = `${puntos.length} puntos`;
+        if (!puntos.length) {
+            cont.innerHTML = '<div class="text-center text-muted py-4 small">Sin puntos en la ruta.</div>';
+            return;
+        }
+        cont.innerHTML = puntos.map((p, idx) => {
+            const est = p.estado || 'Pendiente';
+            const badgeStyle = (est === 'Cortado' || est === 'Reconectado')
+                ? 'background:#DCFCE7;color:#166534;'
+                : (est === 'Observado' ? 'background:#FEE2E2;color:#991B1B;' : 'background:#FEF3C7;color:#92400E;');
+            return `
+            <div class="card p-2 mb-2 border shadow-sm asig-stop-card" id="asig-card-${idx}" style="border-radius: 7px; font-size: 0.79rem; cursor: pointer;" onclick="irAParadaAnimada(${p.indiceVerticeRuta || 0}, ${idx})">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="badge rounded-circle d-flex align-items-center justify-content-center text-white" style="width:22px;height:22px;font-size:0.7rem;background:${COLOR_RUTA};">${p.ordenSecuencia}</span>
+                    <span class="font-monospace fw-bold text-dark">COD. ${p.codFijo || '-'}</span>
+                    <span class="badge" style="font-size:0.67rem;${badgeStyle}">${est}</span>
+                </div>
+                <div class="fw-bold text-truncate text-uppercase" style="color:#24382B;">${p.nombreTitular || ''}</div>
+                <div class="d-flex justify-content-between text-muted mt-1" style="font-size:0.71rem;">
+                    <span><i class="bi bi-geo-alt"></i> ${Number(p.latitud).toFixed(6)}, ${Number(p.longitud).toFixed(6)}</span>
+                    <span class="font-monospace">+${p.distanciaTramoM || 0} m</span>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function haversineM(a, b) {
+        const R = 6371000;
+        const dLat = (b[0] - a[0]) * Math.PI / 180;
+        const dLon = (b[1] - a[1]) * Math.PI / 180;
+        const s1 = Math.sin(dLat / 2), s2 = Math.sin(dLon / 2);
+        const x = s1 * s1 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * s2 * s2;
+        return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    }
+
+    function limpiarAnimacionYMarcadores() {
+        if (animState.rafId) cancelAnimationFrame(animState.rafId);
+        animState.rafId = null;
+        animState.playing = false;
+        stopMarkers.forEach(m => m.remove());
+        stopMarkers = [];
+        if (animMarker) { animMarker.remove(); animMarker = null; }
+    }
+
+    function renderizarRutaMapLibre(puntos, coordsLatLon, distTotalM, tiempoMin) {
+        limpiarAnimacionYMarcadores();
+        if (!mapAsig) return;
+
+        const lineLngLat = (coordsLatLon || []).map(c => [c[1], c[0]]);
+        if (mapAsig.getSource('src-ruta-base')) {
+            mapAsig.getSource('src-ruta-base').setData({
+                type: 'FeatureCollection',
+                features: lineLngLat.length > 1
+                    ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: lineLngLat } }]
+                    : []
+            });
+        }
+        if (mapAsig.getSource('src-ruta-progreso')) {
+            mapAsig.getSource('src-ruta-progreso').setData({ type: 'FeatureCollection', features: [] });
+        }
+
+        const conectores = [];
+        const bounds = new maplibregl.LngLatBounds();
+        bounds.extend([startLon, startLat]);
+
+        puntos.forEach(p => {
+            bounds.extend([p.longitud, p.latitud]);
+            if (p.accesoCalleLat && p.accesoCalleLon) {
+                conectores.push({
+                    type: 'Feature',
+                    geometry: { type: 'LineString', coordinates: [[p.accesoCalleLon, p.accesoCalleLat], [p.longitud, p.latitud]] }
+                });
+            }
+            const est = p.estado || 'Pendiente';
+            const pinBg = (est === 'Cortado' || est === 'Reconectado') ? '#15803D' : COLOR_RUTA;
+            const el = document.createElement('div');
+            el.style.cssText = `background:${pinBg};color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);cursor:pointer;`;
+            el.innerText = p.ordenSecuencia;
+
+            const popup = new maplibregl.Popup({ offset: 14 }).setHTML(
+                `<div style="font-size:12px;"><strong>#${p.ordenSecuencia} · Cód: ${p.codFijo}</strong><br>${p.nombreTitular}<br><span style="color:#575A53;">Estado: ${est} · Acum: ${p.distanciaAcumuladaM || 0} m</span></div>`
+            );
+            const mk = new maplibregl.Marker({ element: el })
+                .setLngLat([p.longitud, p.latitud])
+                .setPopup(popup)
+                .addTo(mapAsig);
+            stopMarkers.push(mk);
+        });
+
+        if (mapAsig.getSource('src-ruta-conectores')) {
+            mapAsig.getSource('src-ruta-conectores').setData({ type: 'FeatureCollection', features: conectores });
+        }
+        lineLngLat.forEach(pt => bounds.extend(pt));
+        if (!bounds.isEmpty()) {
+            mapAsig.fitBounds(bounds, { padding: 70, pitch: modoActual === '3D' ? 58 : 0, duration: 700 });
+        }
+
+        const cardMet = document.getElementById('cardMetricasRuta');
+        document.getElementById('lblMetricaDistancia').innerText = `Distancia: ${(distTotalM || 0).toLocaleString()} m`;
+        document.getElementById('lblMetricaTiempo').innerText = `Tiempo est: ${tiempoMin || 0} min (Vel: 20 km/h)`;
+        cardMet.style.display = "block";
+
+        if (coordsLatLon && coordsLatLon.length > 1) {
+            iniciarAnimacionSuave(coordsLatLon, puntos);
+        }
+    }
+
+    function iniciarAnimacionSuave(coordsLatLon, puntos) {
+        animState.coords = coordsLatLon;
+        animState.puntos = puntos;
+        animState.stopVerts = puntos.map(p => p.indiceVerticeRuta || 0);
+        animState.cumDist = [0];
+        let acc = 0;
+        for (let i = 1; i < coordsLatLon.length; i++) {
+            acc += haversineM(coordsLatLon[i - 1], coordsLatLon[i]);
+            animState.cumDist.push(acc);
+        }
+        animState.totalDist = acc;
+        animState.curDist = 0;
+        animState.lastStopReported = -1;
+
+        const el = document.createElement('div');
+        el.style.cssText = 'width:18px;height:18px;border-radius:50%;background:#C89D3C;border:3px solid #FFFFFF;box-shadow:0 0 10px rgba(46,70,54,0.6);';
+        animMarker = new maplibregl.Marker({ element: el })
+            .setLngLat([coordsLatLon[0][1], coordsLatLon[0][0]])
+            .addTo(mapAsig);
+
+        animState.playing = true;
+        animState.lastTs = performance.now();
+        document.getElementById('iconAnimToggle').className = 'bi bi-pause-fill';
+        document.getElementById('lblAnimToggle').innerText = 'Pausar';
+        document.getElementById('lblStopAnimado').innerText = 'Recorriendo red vial 3D...';
+        animState.rafId = requestAnimationFrame(stepAnimacion);
+    }
+
+    function actualizarPosicionAnimada(d) {
+        const coords = animState.coords;
+        const cum = animState.cumDist;
+        if (!coords.length) return;
+        let idx = 0;
+        while (idx < cum.length - 1 && cum[idx + 1] < d) idx++;
+        const segLen = Math.max(0.001, cum[Math.min(idx + 1, cum.length - 1)] - cum[idx]);
+        const frac = idx >= cum.length - 1 ? 1 : Math.min(1, Math.max(0, (d - cum[idx]) / segLen));
+        const p1 = coords[idx];
+        const p2 = coords[Math.min(idx + 1, coords.length - 1)];
+        const lat = p1[0] + (p2[0] - p1[0]) * frac;
+        const lon = p1[1] + (p2[1] - p1[1]) * frac;
+        if (animMarker) animMarker.setLngLat([lon, lat]);
+
+        const progCoords = coords.slice(0, idx + 1).map(c => [c[1], c[0]]);
+        progCoords.push([lon, lat]);
+        if (mapAsig && mapAsig.getSource('src-ruta-progreso')) {
+            mapAsig.getSource('src-ruta-progreso').setData({
+                type: 'FeatureCollection',
+                features: [{ type: 'Feature', geometry: { type: 'LineString', coordinates: progCoords } }]
+            });
+        }
+
+        for (let s = animState.stopVerts.length - 1; s >= 0; s--) {
+            if (idx >= animState.stopVerts[s] && s !== animState.lastStopReported) {
+                animState.lastStopReported = s;
+                const pt = animState.puntos[s];
+                if (pt) {
+                    document.getElementById('lblStopAnimado').innerText = `Parada #${pt.ordenSecuencia} · Cód. ${pt.codFijo}`;
+                    document.querySelectorAll('.asig-stop-card').forEach(el => el.classList.remove('border-success', 'bg-light'));
+                    const card = document.getElementById(`asig-card-${s}`);
+                    if (card) card.classList.add('border-success', 'bg-light');
+                }
+                break;
+            }
+        }
+    }
+
+    function stepAnimacion(ts) {
+        if (!animState.playing) return;
+        const dt = Math.min(0.1, (ts - animState.lastTs) / 1000);
+        animState.lastTs = ts;
+        animState.curDist += 110 * animState.speedMult * dt;
+        if (animState.curDist >= animState.totalDist) {
+            animState.curDist = animState.totalDist;
+            actualizarPosicionAnimada(animState.curDist);
+            animState.playing = false;
+            document.getElementById('iconAnimToggle').className = 'bi bi-play-fill';
+            document.getElementById('lblAnimToggle').innerText = 'Reproducir';
+            document.getElementById('lblStopAnimado').innerText = `Recorrido completo (${animState.puntos.length} puntos)`;
+            return;
+        }
+        actualizarPosicionAnimada(animState.curDist);
+        animState.rafId = requestAnimationFrame(stepAnimacion);
+    }
+
+    function toggleAnimacionRuta() {
+        if (!animState.coords.length) return;
+        if (animState.playing) {
+            animState.playing = false;
+            if (animState.rafId) cancelAnimationFrame(animState.rafId);
+            document.getElementById('iconAnimToggle').className = 'bi bi-play-fill';
+            document.getElementById('lblAnimToggle').innerText = 'Reproducir';
+        } else {
+            if (animState.curDist >= animState.totalDist) animState.curDist = 0;
+            animState.playing = true;
+            animState.lastTs = performance.now();
+            document.getElementById('iconAnimToggle').className = 'bi bi-pause-fill';
+            document.getElementById('lblAnimToggle').innerText = 'Pausar';
+            animState.rafId = requestAnimationFrame(stepAnimacion);
+        }
+    }
+
+    function reiniciarAnimacionRuta() {
+        if (!animState.coords.length) return;
+        animState.curDist = 0;
+        animState.lastStopReported = -1;
+        animState.playing = true;
+        animState.lastTs = performance.now();
+        document.getElementById('iconAnimToggle').className = 'bi bi-pause-fill';
+        document.getElementById('lblAnimToggle').innerText = 'Pausar';
+        animState.rafId = requestAnimationFrame(stepAnimacion);
+    }
+
+    function cambiarVelocidadAnimRuta(v) {
+        animState.speedMult = parseFloat(v) || 1;
+    }
+
+    function irAParadaAnimada(vIdx, idx) {
+        if (animState.coords.length && animState.cumDist[vIdx] !== undefined) {
+            animState.playing = false;
+            if (animState.rafId) cancelAnimationFrame(animState.rafId);
+            animState.curDist = animState.cumDist[vIdx];
+            actualizarPosicionAnimada(animState.curDist);
+            document.getElementById('iconAnimToggle').className = 'bi bi-play-fill';
+            document.getElementById('lblAnimToggle').innerText = 'Reproducir';
+        }
+        const pt = animState.puntos[idx];
+        if (pt && mapAsig) {
+            mapAsig.flyTo({ center: [pt.longitud, pt.latitud], zoom: 17, duration: 500 });
+        }
+    }
+
+    async function guardarAsignacion() {
+        if (!rutaCalculadaActual) return;
+        const confirmado = await GeoModal.confirm(
+            `Se creará una nueva asignación de ${TIPO_ACTIVIDAD} con ${rutaCalculadaActual.puntos.length} puntos para ${rutaCalculadaActual.usuarioTecnico}. Las asignaciones previas se conservarán.`,
+            "Confirmar Nueva Asignación"
+        );
+        if (!confirmado) return;
+
+        const btn = document.getElementById('btnGuardarAsignacion');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Guardando...';
+
+        fetch('/api/asignaciones/guardar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                UsuarioTecnico: rutaCalculadaActual.usuarioTecnico,
+                TipoActividad: TIPO_ACTIVIDAD,
+                PuntoPartidaLat: rutaCalculadaActual.puntoPartidaLat,
+                PuntoPartidaLon: rutaCalculadaActual.puntoPartidaLon,
+                DistanciaTotalM: rutaCalculadaActual.distanciaTotalM,
+                Puntos: rutaCalculadaActual.puntos
+            })
+        })
+        .then(r => r.json())
+        .then(res => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check2-circle"></i> <span>Guardar asignación</span>';
+            if (res.success) {
+                GeoModal.show(
+                    `Asignación #${res.idAsignacion} guardada en SQL Server para ${rutaCalculadaActual.usuarioTecnico}. Ya aparece en la lista compartida Web y Móvil.`,
+                    "Asignación Guardada",
+                    "success"
+                );
+                cambiarTecnico();
+                cargarListadoAsignaciones();
+                cambiarTabAsig('lista');
+            } else {
+                GeoModal.show("Error al guardar: " + (res.mensaje || "Error"), "Error", "danger");
+            }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-check2-circle"></i> <span>Guardar asignación</span>';
+            GeoModal.show("Error de red al guardar asignación.", "Error", "danger");
+        });
+    }
+
+    function cargarListadoAsignaciones() {
+        const tec = document.getElementById('selFiltroListaTec')?.value || '';
+        const est = document.getElementById('selFiltroListaEst')?.value || '';
+        const qs = new URLSearchParams({ tipo: TIPO_ACTIVIDAD });
+        if (tec) qs.set('usuario', tec);
+        if (est) qs.set('estado', est);
+
+        fetch('/api/asignaciones/listar?' + qs.toString())
+            .then(r => r.json())
+            .then(lista => {
+                document.getElementById('lblTotalGuardadas').innerText = Array.isArray(lista) ? lista.length : 0;
+                const cont = document.getElementById('contenedorAsignacionesGuardadas');
+                if (!Array.isArray(lista) || lista.length === 0) {
+                    cont.innerHTML = '<div class="text-center text-muted py-4 small">No hay asignaciones registradas para los filtros seleccionados.</div>';
+                    return;
+                }
+                cont.innerHTML = lista.map(a => {
+                    const pct = a.totalPuntos > 0 ? Math.round((a.completados * 100) / a.totalPuntos) : 0;
+                    const estBadge = a.estado === 'Finalizado'
+                        ? '<span class="badge bg-success">Finalizado</span>'
+                        : (a.estado === 'En Curso'
+                            ? '<span class="badge text-bg-warning">En Curso</span>'
+                            : '<span class="badge bg-secondary">Pendiente</span>');
+                    const fechaStr = a.fechaAsignacion ? String(a.fechaAsignacion).replace('T', ' ').substring(0, 16) : '';
+                    return `
+                    <div class="card p-2 border shadow-sm asig-lote-card" id="lote-card-${a.idAsignacion}" style="border-radius:8px;font-size:0.8rem;" onclick="verAsignacionGuardada(${a.idAsignacion})">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold" style="color:#2E4636;">Asignación #${a.idAsignacion}</span>
+                            ${estBadge}
+                        </div>
+                        <div class="d-flex justify-content-between text-dark small mb-1">
+                            <span><i class="bi bi-person-badge me-1 text-muted"></i><strong>${a.usuarioTecnico}</strong></span>
+                            <span class="text-muted">${fechaStr}</span>
+                        </div>
+                        <div class="progress mb-1" style="height:6px;background:#E8EFEA;">
+                            <div class="progress-bar" style="width:${pct}%;background:#2E4636;"></div>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center text-muted mb-2" style="font-size:0.72rem;">
+                            <span>Progreso: ${a.completados}/${a.totalPuntos} (${a.pendientes} pend.)</span>
+                            <span>${Math.round(a.distanciaTotalM)} m</span>
+                        </div>
+                        <div class="d-flex gap-1" onclick="event.stopPropagation()">
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 flex-fill" style="font-size:0.72rem;" onclick="verAsignacionGuardada(${a.idAsignacion})">
+                                <i class="bi bi-box"></i> Ver 3D
+                            </button>
+                            <a href="${RUTA_EJECUCION}?usuario=${encodeURIComponent(a.usuarioTecnico)}&idAsignacion=${a.idAsignacion}" class="btn btn-sm btn-outline-primary py-0 px-2 flex-fill" style="font-size:0.72rem;">
+                                <i class="bi bi-play-fill"></i> Seguir
+                            </a>
+                            ${a.estado !== 'Finalizado' ? `<button type="button" class="btn btn-sm btn-success py-0 px-2 flex-fill" style="font-size:0.72rem;background:#2E4636;border-color:#2E4636;" onclick="completarAsignacionDesdeLista(${a.idAsignacion})"><i class="bi bi-check2-all"></i> Completar</button>` : ''}
+                        </div>
+                    </div>`;
+                }).join('');
+            })
+            .catch(() => {});
+    }
+
+    function verAsignacionGuardada(idAsignacion, switchToStops = false) {
+        fetch(`/api/asignaciones/${idAsignacion}/detalle`)
+            .then(r => r.json())
+            .then(det => {
+                if (!det || !det.asignacion) return;
+                document.querySelectorAll('.asig-lote-card').forEach(c => c.classList.remove('selected'));
+                const card = document.getElementById(`lote-card-${idAsignacion}`);
+                if (card) card.classList.add('selected');
+
+                actualizarPuntoPartida(det.asignacion.puntoPartidaLat, det.asignacion.puntoPartidaLon);
+                renderizarListaStops(det.puntos || []);
+                renderizarRutaMapLibre(det.puntos || [], det.coordenadasRuta || [], det.distanciaTotalM, det.tiempoEstimadoMinutos);
+                if (switchToStops) cambiarTabAsig('nueva');
+            })
+            .catch(() => {});
+    }
+
+    async function completarAsignacionDesdeLista(idAsignacion) {
+        const ok = await GeoModal.confirm(
+            `¿Desea marcar la Asignación #${idAsignacion} como Finalizada? Los puntos pendientes restantes se actualizarán automáticamente.`,
+            "Completar Asignación"
+        );
+        if (!ok) return;
+
+        fetch(`/api/asignaciones/${idAsignacion}/completar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ Observacion: 'Completada desde Planificación Operativa Web' })
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                GeoModal.show(res.mensaje, "Asignación Completada", "success");
+                cambiarTecnico();
+                cargarListadoAsignaciones();
+                verAsignacionGuardada(idAsignacion);
+            } else {
+                GeoModal.show(res.mensaje || "No se pudo completar la asignación.", "Error", "danger");
+            }
+        })
+        .catch(() => GeoModal.show("Error de conexión al completar la asignación.", "Error", "danger"));
+    }
+</script>

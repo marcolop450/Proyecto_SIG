@@ -274,27 +274,62 @@ public class ApiController : ControllerBase
         }
     }
 
+    [HttpGet("asignaciones/listar")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ListarAsignaciones([FromQuery] string? usuario = null, [FromQuery] string? tipo = null, [FromQuery] string? estado = null)
+    {
+        var lista = await _routingService.ListarAsignacionesAsync(usuario, tipo, estado);
+        return Ok(lista);
+    }
+
+    [HttpGet("asignaciones/{id:int}/detalle")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetDetalleAsignacion(int id)
+    {
+        var detalle = await _routingService.ObtenerDetalleAsignacionAsync(id);
+        if (detalle == null) return NotFound(new { success = false, mensaje = "Asignación no encontrada." });
+        return Ok(detalle);
+    }
+
+    [HttpPost("asignaciones/{id:int}/iniciar")]
+    [AllowAnonymous]
+    public async Task<IActionResult> IniciarAsignacion(int id)
+    {
+        bool ok = await _routingService.IniciarAsignacionAsync(id);
+        if (!ok) return NotFound(new { success = false, mensaje = "No se encontró una asignación activa para iniciar." });
+        return Ok(new { success = true, idAsignacion = id, estado = "En Curso", mensaje = $"Asignación #{id} marcada En Curso." });
+    }
+
+    [HttpPost("asignaciones/{id:int}/completar")]
+    [AllowAnonymous]
+    public async Task<IActionResult> CompletarAsignacion(int id, [FromBody] CompletarAsignacionRequestDto? dto = null)
+    {
+        bool ok = await _routingService.CompletarAsignacionAsync(id, dto?.Observacion);
+        if (!ok) return NotFound(new { success = false, mensaje = "Asignación no encontrada." });
+        return Ok(new { success = true, idAsignacion = id, estado = "Finalizado", mensaje = $"Asignación #{id} completada y sincronizada en el sistema." });
+    }
+
     [HttpGet("asignaciones/pendientes")]
     [AllowAnonymous]
-    public async Task<IActionResult> GetAsignacionesPendientes([FromQuery] string usuario, [FromQuery] string? tipo = "Corte")
+    public async Task<IActionResult> GetAsignacionesPendientes([FromQuery] string usuario = "", [FromQuery] string? tipo = "Corte", [FromQuery] int? idAsignacion = null)
     {
-        var lista = await _routingService.ObtenerAsignacionesPendientesAsync(usuario, tipo ?? "Corte");
+        var lista = await _routingService.ObtenerAsignacionesPendientesAsync(usuario, tipo ?? "Corte", idAsignacion);
         return Ok(lista);
     }
 
     [HttpGet("asignaciones/ruta-vial")]
     [AllowAnonymous]
-    public async Task<IActionResult> GetRutaVialPendiente([FromQuery] string usuario, [FromQuery] string? tipo = "Corte")
+    public async Task<IActionResult> GetRutaVialPendiente([FromQuery] string usuario = "", [FromQuery] string? tipo = "Corte", [FromQuery] int? idAsignacion = null)
     {
-        var ruta = await _routingService.ObtenerRutaVialPendienteAsync(usuario, tipo ?? "Corte");
+        var ruta = await _routingService.ObtenerRutaVialPendienteAsync(usuario, tipo ?? "Corte", idAsignacion);
         return Ok(ruta);
     }
 
     [HttpGet("monitoreo/recorrido")]
     [AllowAnonymous]
-    public async Task<IActionResult> GetMonitoreoRecorrido([FromQuery] string? fecha, [FromQuery] string? trabajador, [FromQuery] string? actividad)
+    public async Task<IActionResult> GetMonitoreoRecorrido([FromQuery] string? fecha, [FromQuery] string? trabajador, [FromQuery] string? actividad, [FromQuery] int? idAsignacion = null)
     {
-        var monitoreo = await _routingService.ObtenerMonitoreoPersonalAsync(fecha, trabajador, actividad);
+        var monitoreo = await _routingService.ObtenerMonitoreoPersonalAsync(fecha, trabajador, actividad, idAsignacion);
         return Ok(monitoreo);
     }
 
@@ -303,12 +338,12 @@ public class ApiController : ControllerBase
     public async Task<IActionResult> RegistrarPosicionGps([FromBody] TelemetriaGpsInputDto input)
     {
         bool ok = await _routingService.RegistrarPosicionGpsAsync(
-            input.Usuario, input.Latitud, input.Longitud, input.Velocidad, input.Rumbo, input.Precision, input.Estado);
+            input.Usuario, input.Latitud, input.Longitud, input.Velocidad, input.Rumbo, input.Precision, input.Estado, input.IdAsignacion);
         return Ok(new { success = ok });
     }
 
     [HttpPost("ordenes/ejecutar")]
-    [Authorize]
+    [AllowAnonymous]
     public async Task<IActionResult> EjecutarOrdenEnCampo([FromBody] RegistrarEjecucionOrdenDto dto)
     {
         try
@@ -336,6 +371,7 @@ public class TelemetriaGpsInputDto
     public double Rumbo { get; set; }
     public double Precision { get; set; } = 4.0;
     public string? Estado { get; set; }
+    public int? IdAsignacion { get; set; }
 }
 
 public class CambiarEstadoDto

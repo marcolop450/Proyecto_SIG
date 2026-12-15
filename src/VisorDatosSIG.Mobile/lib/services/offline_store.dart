@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
+import '../models/asignacion_resumen.dart';
 import '../models/inmueble.dart';
 import '../models/orden_trabajo.dart';
 import '../models/usuario_session.dart';
@@ -16,7 +17,9 @@ class OfflineStore {
   static List<Map<String, dynamic>> _roles = [];
   static List<Map<String, dynamic>> _bitacora = [];
   static Map<String, Map<String, dynamic>> _rutas = {};
-  static final Set<int> _ordenesCompletadas = {};
+  static final Map<int, String> _ordenesCompletadas = {};
+  static final Set<int> _asignacionesIniciadas = {2, 5};
+  static final Set<int> _asignacionesCompletadas = {1};
 
   static Future<void> ensureLoaded() {
     if (_loaded) return Future.value();
@@ -317,7 +320,7 @@ class OfflineStore {
     final rawPuntos = (routeData['puntos'] as List?) ?? [];
     final ordenes = rawPuntos
         .map((x) => OrdenTrabajo.fromJson(Map<String, dynamic>.from(x as Map), tipoActividad: tipoActividad))
-        .where((o) => !_ordenesCompletadas.contains(o.idDetalle))
+        .where((o) => !_ordenesCompletadas.containsKey(o.idDetalle))
         .toList();
 
     final rawCoords = (routeData['coordenadasRuta'] as List?) ?? [];
@@ -354,7 +357,7 @@ class OfflineStore {
   }) async {
     await ensureLoaded();
     if (idDetalle > 0) {
-      _ordenesCompletadas.add(idDetalle);
+      _ordenesCompletadas[idDetalle] = estadoOrden;
     }
 
     if (codFijo > 0) {
@@ -386,6 +389,170 @@ class OfflineStore {
     });
 
     return (true, 'Orden #$idDetalle registrada localmente en modo autónomo.');
+  }
+
+  static void iniciarAsignacion(int idAsignacion) {
+    _asignacionesIniciadas.add(idAsignacion);
+  }
+
+  static List<OrdenTrabajo> _rebanarPuntosOffline(
+    Map<String, dynamic> routeData,
+    String tipoActividad,
+    int slot,
+  ) {
+    final rawPuntos = (routeData['puntos'] as List?) ?? [];
+    final all = rawPuntos
+        .map((x) => OrdenTrabajo.fromJson(Map<String, dynamic>.from(x as Map), tipoActividad: tipoActividad))
+        .toList();
+    if (all.isEmpty) return [];
+
+    final mid = (all.length / 2).ceil();
+    List<OrdenTrabajo> slice;
+    if (slot == 1) {
+      slice = all.take(mid.clamp(1, 4)).toList();
+      for (final o in slice) {
+        o.estadoOrden = _ordenesCompletadas[o.idDetalle] ??
+            (tipoActividad == 'Reconexion' ? 'Reconectado' : 'Cortado');
+      }
+      return slice;
+    } else if (slot == 2) {
+      slice = all.take(mid).toList();
+    } else {
+      slice = all.skip(mid).toList();
+      if (slice.isEmpty) slice = all;
+    }
+
+    int seq = 1;
+    final out = <OrdenTrabajo>[];
+    for (final orig in slice) {
+      final estDone = _ordenesCompletadas[orig.idDetalle];
+      out.add(
+        OrdenTrabajo(
+          idDetalle: orig.idDetalle,
+          ordenSecuencia: seq++,
+          codFijo: orig.codFijo,
+          nombreTitular: orig.nombreTitular,
+          destinoLat: orig.destinoLat,
+          destinoLon: orig.destinoLon,
+          tipoActividad: orig.tipoActividad,
+          estadoOrden: estDone ?? orig.estadoOrden,
+          avanceMedidor: orig.avanceMedidor,
+          observacion: orig.observacion,
+        ),
+      );
+    }
+    return out;
+  }
+
+  static Future<List<AsignacionResumen>> listarAsignaciones({
+    String? usuario,
+    String? tipoActividad,
+  }) async {
+    await ensureLoaded();
+    final user = (usuario == null || usuario == 'Todos') ? 'Pedro' : usuario;
+    final tipo = tipoActividad ?? 'Corte';
+    final routeData = _resolveRouteEntry(user, tipo);
+    if (routeData == null) return [];
+
+    final totalDist = (routeData['distanciaTotalM'] as num?)?.toDouble() ?? 1800.0;
+    final ids = tipo == 'Reconexion' ? [5, 6] : [2, 3, 1];
+    final slots = tipo == 'Reconexion' ? [2, 3] : [2, 3, 1];
+    final list = <AsignacionResumen>[];
+
+    for (int i = 0; i < ids.length; i++) {
+      final asigId = ids[i];
+      final slot = slots[i];
+      final pts = _rebanarPuntosOffline(routeData, tipo, slot);
+      if (pts.isEmpty) continue;
+      final isForcedDone = _asignacionesCompletadas.contains(asigId);
+      int comp = 0;
+      int obs = 0;
+      for (final p in pts) {
+        if (isForcedDone || p.estadoOrden != 'Pendiente') {
+          comp++;
+          if (p.estadoOrden == 'Observado') obs++;
+        }
+      }
+      final pend = pts.length - comp;
+      final estado = pend == 0
+          ? 'Finalizado'
+          : (_asignacionesIniciadas.contains(asigId) || comp > 0 ? 'En Curso' : 'Pendiente');
+      list.add(
+        AsignacionResumen(
+          idAsignacion: asigId,
+          idUsuario: 1,
+          usuarioTecnico: user,
+          nombreTecnico: user,
+          tipoActividad: tipo,
+          fechaAsignacion: DateTime.now().subtract(Duration(hours: slot * 2)).toIso8601String(),
+          estado: estado,
+          totalPuntos: pts.length,
+          completados: comp,
+          pendientes: pend,
+          observados: obs,
+          distanciaTotalM: totalDist / (slot == 1 ? 2.0 : 1.5),
+          puntoPartidaLat: -16.37971,
+          puntoPartidaLon: -60.96092,
+        ),
+      );
+    }
+    return list;
+  }
+
+  static Future<AsignacionDetalle?> obtenerDetalleAsignacion({
+    required int idAsignacion,
+    String? usuario,
+    String tipoActividad = 'Corte',
+  }) async {
+    await ensureLoaded();
+    final user = (usuario == null || usuario == 'Todos') ? 'Pedro' : usuario;
+    final routeData = _resolveRouteEntry(user, tipoActividad);
+    final list = await listarAsignaciones(usuario: user, tipoActividad: tipoActividad);
+    if (routeData == null || list.isEmpty) return null;
+
+    final match = list.where((a) => a.idAsignacion == idAsignacion).firstOrNull ?? list.first;
+    final slot = (match.idAsignacion == 1) ? 1 : ((match.idAsignacion == 3 || match.idAsignacion == 6) ? 3 : 2);
+    final pts = _rebanarPuntosOffline(routeData, tipoActividad, slot);
+    if (_asignacionesCompletadas.contains(match.idAsignacion)) {
+      for (final p in pts) {
+        if (p.estadoOrden == 'Pendiente') {
+          p.estadoOrden = tipoActividad == 'Reconexion' ? 'Reconectado' : 'Cortado';
+        }
+      }
+    }
+
+    final rawCoords = (routeData['coordenadasRuta'] as List?) ?? [];
+    final rutaVial = <List<double>>[];
+    for (final c in rawCoords) {
+      if (c is List && c.length >= 2) {
+        rutaVial.add([(c[0] as num).toDouble(), (c[1] as num).toDouble()]);
+      }
+    }
+
+    return AsignacionDetalle(
+      asignacion: match,
+      puntos: pts,
+      coordenadasRuta: rutaVial,
+      distanciaTotalM: match.distanciaTotalM,
+    );
+  }
+
+  static Future<bool> completarAsignacion(int idAsignacion, {String? usuario, String tipoActividad = 'Corte'}) async {
+    await ensureLoaded();
+    _asignacionesCompletadas.add(idAsignacion);
+    final det = await obtenerDetalleAsignacion(
+      idAsignacion: idAsignacion,
+      usuario: usuario,
+      tipoActividad: tipoActividad,
+    );
+    if (det != null) {
+      for (final o in det.puntos) {
+        if (o.idDetalle > 0) {
+          _ordenesCompletadas[o.idDetalle] = tipoActividad == 'Reconexion' ? 'Reconectado' : 'Cortado';
+        }
+      }
+    }
+    return true;
   }
 
   static Future<http.Response> getAdminResponse(String path) async {

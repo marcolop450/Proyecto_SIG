@@ -30,4 +30,19 @@ public class MapaController : Controller
 
         return View();
     }
+
+    [HttpGet]
+    [AllowAnonymous]
+    public IActionResult Embed3D(int estado = 0, string? usuario = null, string? tipo = null, int? idAsignacion = null, double? lat = null, double? lon = null, int? codFijo = null)
+    {
+        Response.Headers.Remove("X-Frame-Options");
+        ViewBag.EstadoFiltro = estado;
+        ViewBag.Usuario = usuario ?? "";
+        ViewBag.Tipo = tipo ?? "Corte";
+        ViewBag.IdAsignacion = idAsignacion;
+        ViewBag.Lat = lat;
+        ViewBag.Lon = lon;
+        ViewBag.CodFijo = codFijo;
+        return View();
+    }
 }

@@ -1,0 +1,337 @@
+@using VisorDatosSIG.Application.DTOs
+@{
+    string tipo = ViewBag.TipoActividad as string ?? "Corte";
+    bool esReconexion = tipo.Equals("Reconexion", StringComparison.OrdinalIgnoreCase);
+    bool esPlanificador = (ViewBag.EsPlanificador as bool?) ?? false;
+    string usuarioSel = ViewBag.UsuarioSeleccionado as string ?? "Todos";
+    var tecnicos = ViewBag.Tecnicos as List<string> ?? new List<string>();
+    var asignaciones = ViewBag.Asignaciones as List<AsignacionResumenDto> ?? new List<AsignacionResumenDto>();
+    var detalle = ViewBag.DetalleSeleccionado as AsignacionDetalleDto;
+    var puntos = detalle?.Puntos ?? new List<PuntoRutaDto>();
+    string actionName = esReconexion ? "Reconexiones" : "Cortes";
+    string controllerAsig = esReconexion ? "Reconexiones" : "Cortes";
+    string badgeColor = esReconexion ? "#7C3AED" : "#2E4636";
+    string estadoExito = esReconexion ? "Reconectado" : "Cortado";
+}
+
+<div class="container-fluid py-3 px-4" style="background-color: #FAF9F5; min-height: calc(100vh - 65px);">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom gap-2">
+        <div>
+            <h4 class="fw-bold mb-1" style="color: #2E4636;">
+                <i class="bi @(esReconexion ? "bi-arrow-repeat" : "bi-play-circle-fill") me-2"></i>
+                EJECUCIÓN OPERATIVA - @(esReconexion ? "Reconexión de Servicio" : "Cortes de Servicio")
+            </h4>
+            <p class="text-muted small mb-0">
+                Listado completo de asignaciones sincronizadas, seguimiento en curso y registro de ejecución.
+            </p>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            @if (esPlanificador && tecnicos.Count > 0)
+            {
+                <form method="get" class="d-flex align-items-center gap-2">
+                    <label for="selTecnicoEje" class="small text-muted fw-semibold mb-0">Técnico:</label>
+                    <select id="selTecnicoEje" name="usuario" class="form-select form-select-sm" style="border-color: #DFDBD1;" onchange="this.form.submit()">
+                        <option value="Todos" selected="@(usuarioSel == "Todos")">Todos</option>
+                        @foreach (var tec in tecnicos)
+                        {
+                            <option value="@tec" selected="@(tec == usuarioSel)">@tec</option>
+                        }
+                    </select>
+                </form>
+            }
+            <a asp-controller="Asignaciones" asp-action="@controllerAsig" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-compass me-1"></i> Ir a Planificación 3D
+            </a>
+        </div>
+    </div>
+
+    @if (asignaciones.Count == 0)
+    {
+        <div class="card p-5 text-center bg-white border shadow-sm">
+            <i class="bi bi-clipboard-check text-muted fs-1 mb-2"></i>
+            <h5 class="fw-bold text-dark">No hay asignaciones registradas</h5>
+            <p class="text-muted small">Cree una nueva asignación en el módulo de Planificación Operativa.</p>
+            @if (esPlanificador)
+            {
+                <div>
+                    <a asp-controller="Asignaciones" asp-action="@controllerAsig" class="btn btn-sm btn-primary" style="background-color: #2E4636; border-color: #2E4636;">
+                        <i class="bi bi-plus-circle me-1"></i> Crear Asignación
+                    </a>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            <!-- Columna izquierda: Todas las asignaciones -->
+            <div class="col-12 col-lg-4">
+                <div class="bg-white rounded border shadow-sm p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-bold text-uppercase" style="color: #2E4636;">Asignaciones (@asignaciones.Count)</span>
+                        <span class="badge bg-light text-dark border">@tipo</span>
+                    </div>
+                    <div class="d-flex flex-column gap-2" style="max-height: 68vh; overflow-y: auto;">
+                        @foreach (var a in asignaciones)
+                        {
+                            bool sel = detalle != null && detalle.Asignacion.IdAsignacion == a.IdAsignacion;
+                            int pct = a.TotalPuntos > 0 ? (int)Math.Round(a.Completados * 100.0 / a.TotalPuntos) : 0;
+                            string estClass = a.Estado == "Finalizado"
+                                ? "bg-success"
+                                : (a.Estado == "En Curso" ? "text-bg-warning" : "bg-secondary");
+                            <a href="@Url.Action(actionName, "Ejecucion", new { usuario = usuarioSel, idAsignacion = a.IdAsignacion })"
+                               class="text-decoration-none card p-2 border @(sel ? "border-2 shadow-sm" : "")"
+                               style="border-color: @(sel ? "#2E4636" : "#DFDBD1") !important; background: @(sel ? "#F5F3EC" : "#FFFFFF"); border-radius: 8px;">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-bold small" style="color: #2E4636;">Asignación #@a.IdAsignacion</span>
+                                    <span class="badge @estClass" style="font-size: 0.7rem;">@a.Estado</span>
+                                </div>
+                                <div class="d-flex justify-content-between small text-dark mb-1">
+                                    <span><i class="bi bi-person me-1 text-muted"></i>@a.UsuarioTecnico</span>
+                                    <span class="text-muted">@a.FechaAsignacion.ToString("dd/MM HH:mm")</span>
+                                </div>
+                                <div class="progress mb-1" style="height: 6px; background: #E8EFEA;">
+                                    <div class="progress-bar" style="width: @(pct)%; background: #2E4636;"></div>
+                                </div>
+                                <div class="d-flex justify-content-between text-muted" style="font-size: 0.72rem;">
+                                    <span>@a.Completados/@a.TotalPuntos completados (@a.Pendientes pend.)</span>
+                                    <span>@Math.Round(a.DistanciaTotalM) m</span>
+                                </div>
+                            </a>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Columna derecha: Detalle y seguimiento de la asignación seleccionada -->
+            <div class="col-12 col-lg-8">
+                @if (detalle != null)
+                {
+                    var head = detalle.Asignacion;
+                    <div class="bg-white rounded border shadow-sm p-3 mb-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <h5 class="fw-bold mb-0" style="color: #2E4636;">Asignación #@head.IdAsignacion · @head.UsuarioTecnico</h5>
+                                    <span class="badge @(head.Estado == "Finalizado" ? "bg-success" : (head.Estado == "En Curso" ? "text-bg-warning" : "bg-secondary"))">
+                                        @head.Estado
+                                    </span>
+                                </div>
+                                <div class="text-muted small mt-1">
+                                    Creada: @head.FechaAsignacion.ToString("dd/MM/yyyy HH:mm")
+                                    · Progreso: <strong>@head.Completados de @head.TotalPuntos</strong>
+                                    · Distancia Dijkstra: <strong>@Math.Round(detalle.DistanciaTotalM) m</strong>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a href="/Asignaciones/@controllerAsig?idAsignacion=@head.IdAsignacion" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-box me-1"></i> Ver ruta 3D
+                                </a>
+                                @if (head.Estado == "Pendiente")
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="ejeIniciarAsignacion(@head.IdAsignacion)">
+                                        <i class="bi bi-play-fill me-1"></i> Seguir asignación
+                                    </button>
+                                }
+                                @if (head.Estado != "Finalizado")
+                                {
+                                    <button type="button" class="btn btn-sm btn-success" style="background-color: #2E4636; border-color: #2E4636;" onclick="ejeCompletarAsignacion(@head.IdAsignacion)">
+                                        <i class="bi bi-check2-all me-1"></i> Completar asignación
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive bg-white rounded border shadow-sm">
+                        <table class="table table-hover align-middle mb-0" style="font-size: 0.84rem;">
+                            <thead style="background-color: #FAF9F5; border-bottom: 2px solid #E2DFD6;">
+                                <tr>
+                                    <th style="width: 60px;">Orden</th>
+                                    <th style="width: 100px;">Cód. Fijo</th>
+                                    <th>Titular</th>
+                                    <th>Estado</th>
+                                    <th>Lectura / Obs.</th>
+                                    <th class="text-center" style="width: 185px;">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var o in puntos)
+                                {
+                                    bool pend = string.Equals(o.Estado, "Pendiente", StringComparison.OrdinalIgnoreCase);
+                                    string stBg = pend ? "background:#FEF3C7;color:#92400E;"
+                                        : (o.Estado == "Observado" ? "background:#FEE2E2;color:#991B1B;" : "background:#DCFCE7;color:#166534;");
+                                    <tr>
+                                        <td>
+                                            <span class="badge rounded-circle d-inline-flex align-items-center justify-content-center text-white font-monospace" style="width: 24px; height: 24px; background-color: @badgeColor;">
+                                                @o.OrdenSecuencia
+                                            </span>
+                                        </td>
+                                        <td class="font-monospace fw-bold text-dark">@o.CodFijo</td>
+                                        <td>
+                                            <div class="fw-semibold">@o.NombreTitular</div>
+                                            <div class="font-monospace text-muted" style="font-size: 0.72rem;">@o.Latitud.ToString("0.000000"), @o.Longitud.ToString("0.000000")</div>
+                                        </td>
+                                        <td>
+                                            <span class="badge" style="@stBg">@o.Estado</span>
+                                        </td>
+                                        <td class="small text-muted">
+                                            @if (o.LecturaMedidor.HasValue)
+                                            {
+                                                <span class="font-monospace fw-semibold text-dark">Lect: @o.LecturaMedidor</span>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(o.Observacion))
+                                            {
+                                                <div class="text-truncate" style="max-width: 180px;" title="@o.Observacion">@o.Observacion</div>
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="d-inline-flex gap-1">
+                                                @if (pend)
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-primary py-1 px-2" style="font-size: 0.74rem; background:#2E4636; border-color:#2E4636;"
+                                                            onclick="abrirModalEjecucion(@o.IdDetalle, @(o.CodFijo ?? 0), '@(o.NombreTitular?.Replace("'", "\\'") ?? "")', @o.Latitud.ToString(System.Globalization.CultureInfo.InvariantCulture), @o.Longitud.ToString(System.Globalization.CultureInfo.InvariantCulture))">
+                                                        <i class="bi bi-check2-square"></i> Registrar
+                                                    </button>
+                                                }
+                                                <a href="/Mapa?lat=@o.Latitud.ToString(System.Globalization.CultureInfo.InvariantCulture)&lon=@o.Longitud.ToString(System.Globalization.CultureInfo.InvariantCulture)&codFijo=@o.CodFijo" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size: 0.74rem;" title="Ver en mapa">
+                                                    <i class="bi bi-geo-alt"></i>
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Modal para registrar resultado de una orden individual -->
+<div class="modal fade" id="modalRegistrarOrdenWeb" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 12px; border: 1px solid #DFDBD1;">
+            <div class="modal-header py-2 px-3" style="background: #FAF9F5; border-bottom: 1px solid #DFDBD1;">
+                <h6 class="modal-title fw-bold mb-0" style="color: #2E4636;">
+                    <i class="bi bi-clipboard2-check me-1"></i> Registrar Ejecución en Campo
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <input type="hidden" id="ejeIdDetalle" />
+                <input type="hidden" id="ejeCodFijo" />
+                <input type="hidden" id="ejeLatGps" />
+                <input type="hidden" id="ejeLonGps" />
+                <div class="mb-2 p-2 rounded border" style="background: #FAF9F5; border-color: #DFDBD1 !important;">
+                    <div class="small text-muted">Suministro</div>
+                    <div class="fw-bold text-dark" id="ejeLblTitular">-</div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-bold text-muted mb-1">Resultado</label>
+                    <select id="ejeEstadoOrden" class="form-select form-select-sm">
+                        <option value="@estadoExito">@estadoExito</option>
+                        <option value="Observado">Observado (impedimento / casa cerrada)</option>
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-bold text-muted mb-1">Lectura actual del medidor</label>
+                    <input type="number" id="ejeLectura" class="form-control form-control-sm" placeholder="Ej. 1250" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-bold text-muted mb-1">Observación</label>
+                    <textarea id="ejeObservacion" class="form-control form-control-sm" rows="2" placeholder="Detalle del trabajo realizado u observación"></textarea>
+                </div>
+                <div class="small text-muted" id="ejeGpsInfo">Ubicación validada al predio.</div>
+            </div>
+            <div class="modal-footer py-2 px-3" style="background: #FAF9F5;">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-sm btn-primary" style="background: #2E4636; border-color: #2E4636;" onclick="guardarResultadoOrdenWeb()">
+                    Guardar resultado
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let modalEjeWeb = null;
+
+    function abrirModalEjecucion(idDetalle, codFijo, titular, lat, lon) {
+        document.getElementById('ejeIdDetalle').value = idDetalle;
+        document.getElementById('ejeCodFijo').value = codFijo;
+        document.getElementById('ejeLatGps').value = lat;
+        document.getElementById('ejeLonGps').value = lon;
+        document.getElementById('ejeLblTitular').innerText = `Cód. ${codFijo} · ${titular}`;
+        document.getElementById('ejeLectura').value = '';
+        document.getElementById('ejeObservacion').value = '';
+        document.getElementById('ejeGpsInfo').innerText = `Coordenada de sitio: ${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+        modalEjeWeb = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalRegistrarOrdenWeb'));
+        modalEjeWeb.show();
+    }
+
+    async function guardarResultadoOrdenWeb() {
+        const payload = {
+            IdDetalle: parseInt(document.getElementById('ejeIdDetalle').value, 10),
+            CodFijo: parseInt(document.getElementById('ejeCodFijo').value, 10),
+            EstadoOrden: document.getElementById('ejeEstadoOrden').value,
+            LecturaMedidor: parseInt(document.getElementById('ejeLectura').value, 10) || null,
+            Observacion: document.getElementById('ejeObservacion').value || 'Registrado desde consola operativa Web',
+            LatitudGPS: parseFloat(document.getElementById('ejeLatGps').value),
+            LongitudGPS: parseFloat(document.getElementById('ejeLonGps').value),
+            PrecisionGPS: 4.0,
+            FotografiasBase64: []
+        };
+        try {
+            const res = await fetch('/api/ordenes/ejecutar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (modalEjeWeb) modalEjeWeb.hide();
+            if (data.success) {
+                await GeoModal.show(data.mensaje, "Orden Registrada", "success");
+                window.location.reload();
+            } else {
+                GeoModal.show(data.mensaje || "No se pudo registrar la orden.", "Error", "danger");
+            }
+        } catch {
+            GeoModal.show("Error de conexión al guardar la orden.", "Error", "danger");
+        }
+    }
+
+    async function ejeIniciarAsignacion(idAsignacion) {
+        const res = await fetch(`/api/asignaciones/${idAsignacion}/iniciar`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            await GeoModal.show(data.mensaje, "Asignación En Curso", "success");
+            window.location.reload();
+        } else {
+            GeoModal.show(data.mensaje || "No se pudo iniciar.", "Error", "danger");
+        }
+    }
+
+    async function ejeCompletarAsignacion(idAsignacion) {
+        const ok = await GeoModal.confirm(
+            `¿Desea completar la Asignación #${idAsignacion} y finalizar sus puntos pendientes?`,
+            "Completar Asignación"
+        );
+        if (!ok) return;
+        const res = await fetch(`/api/asignaciones/${idAsignacion}/completar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ Observacion: 'Completada desde Ejecución Operativa Web' })
+        });
+        const data = await res.json();
+        if (data.success) {
+            await GeoModal.show(data.mensaje, "Asignación Completada", "success");
+            window.location.reload();
+        } else {
+            GeoModal.show(data.mensaje || "No se pudo completar.", "Error", "danger");
+        }
+    }
+</script>

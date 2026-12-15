@@ -577,6 +577,15 @@ class _EjecucionOrdenScreenState extends State<EjecucionOrdenScreen> {
                         ),
                       ],
                     ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        _esReconexion
+                            ? 'Reconectado cambia el suministro a Normal (1). Observado registra nota sin cambiar estado.'
+                            : 'Cortado cambia el suministro a Cortado (3). Observado registra nota sin cambiar estado.',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF575A53)),
+                      ),
+                    ),
                     const Text('Observación / Nota de campo:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
                     TextField(

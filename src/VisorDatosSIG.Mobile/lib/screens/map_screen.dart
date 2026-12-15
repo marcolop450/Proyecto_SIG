@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import '../models/inmueble.dart';
 import '../models/orden_trabajo.dart';
 import '../services/api_service.dart';
+import '../widgets/map_3d_embed.dart';
 import 'ejecucion_orden_screen.dart';
 
 class MapScreen extends StatefulWidget {
@@ -51,11 +52,17 @@ class _MapScreenState extends State<MapScreen> {
       _center = widget.targetLocation!;
       _soloSeleccionado = true; // Por defecto aislar el predio buscado para no confundirlo
     }
+    ApiService.dataVersion.addListener(_onExternalDataChanged);
     _cargarPuntos();
+  }
+
+  void _onExternalDataChanged() {
+    if (mounted) _cargarPuntos();
   }
 
   @override
   void dispose() {
+    ApiService.dataVersion.removeListener(_onExternalDataChanged);
     _simTimer?.cancel();
     super.dispose();
   }
@@ -218,6 +225,7 @@ class _MapScreenState extends State<MapScreen> {
       rumbo: 0,
       precision: 4.0,
       estado: 'Recorrido simulado ($pct%)',
+      idAsignacion: ApiService.selectedAsignacionId,
     );
   }
 
@@ -237,8 +245,13 @@ class _MapScreenState extends State<MapScreen> {
         ApiService.isAdmin;
     if (esTecnicoORuta) {
       try {
-        final tipo = (ApiService.isReconectador && !ApiService.isCortador) ? 'Reconexion' : 'Corte';
-        final rutaRes = await ApiService.obtenerRutaVialPendiente(tipoActividad: tipo);
+        final tipo = (ApiService.isAdmin || ApiService.isOperador)
+            ? ApiService.selectedTipoActividad
+            : ((ApiService.isReconectador && !ApiService.isCortador) ? 'Reconexion' : 'Corte');
+        final rutaRes = await ApiService.obtenerRutaVialPendiente(
+          tipoActividad: tipo,
+          idAsignacion: ApiService.selectedAsignacionId,
+        );
         rutaAsignada = rutaRes.ordenes;
         rutaVialPts = rutaRes.rutaVial
             .map((c) => LatLng(c[0], c[1]))
@@ -798,7 +811,10 @@ class _MapScreenState extends State<MapScreen> {
     }
 
     // PUNTOS DE RUTA ASIGNADA NUMERADOS (#1, #2, ...) SOLO EN MODO "MI RUTA"
-    final Color routeColor = (ApiService.isReconectador && !ApiService.isCortador)
+    final String tipoActivo = (ApiService.isAdmin || ApiService.isOperador)
+        ? ApiService.selectedTipoActividad
+        : ((ApiService.isReconectador && !ApiService.isCortador) ? 'Reconexion' : 'Corte');
+    final Color routeColor = tipoActivo == 'Reconexion'
         ? const Color(0xFF7C3AED)
         : const Color(0xFF1F382B);
     final bool verMiRuta = _estadoSeleccionado == 4 && _miRuta.isNotEmpty;
@@ -807,6 +823,10 @@ class _MapScreenState extends State<MapScreen> {
     if (verMiRuta) {
       for (final orden in _miRuta) {
         final pt = LatLng(orden.destinoLat, orden.destinoLon);
+        final st = orden.estadoOrden;
+        final Color stopPinColor = (st == 'Cortado' || st == 'Reconectado')
+            ? const Color(0xFF15803D)
+            : (st == 'Observado' ? const Color(0xFFDC2626) : routeColor);
         markers.add(
           Marker(
             point: pt,
@@ -823,7 +843,7 @@ class _MapScreenState extends State<MapScreen> {
               child: Container(
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: routeColor,
+                  color: stopPinColor,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 2),
                   boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(0, 1))],
@@ -991,15 +1011,16 @@ class _MapScreenState extends State<MapScreen> {
       ),
       body: Stack(
         children: [
-          Container(
-            color: _capaBase == 'blanco' ? Colors.white : const Color(0xFFF5F3EC),
-            child: Transform(
-              alignment: FractionalOffset.center,
-              transform: _modo3D
-                  ? (Matrix4.identity()
-                    ..setEntry(3, 2, 0.0011)
-                    ..rotateX(-0.46))
-                  : Matrix4.identity(),
+          if (_modo3D)
+            Positioned.fill(
+              child: Map3DEmbed(
+                embedUrl: _buildEmbed3DUrl(),
+                isOfflineMode: ApiService.isOfflineMode,
+              ),
+            )
+          else
+            Container(
+              color: _capaBase == 'blanco' ? Colors.white : const Color(0xFFF5F3EC),
               child: FlutterMap(
                 mapController: _mapController,
                 options: MapOptions(
@@ -1036,6 +1057,17 @@ class _MapScreenState extends State<MapScreen> {
                           color: routeColor.withValues(alpha: 0.78),
                           strokeWidth: 4.5,
                         ),
+                        for (final orden in _miRuta)
+                          if (orden.accesoCalleLat != null && orden.accesoCalleLon != null)
+                            Polyline(
+                              points: [
+                                LatLng(orden.accesoCalleLat!, orden.accesoCalleLon!),
+                                LatLng(orden.destinoLat, orden.destinoLon),
+                              ],
+                              color: routeColor.withValues(alpha: 0.7),
+                              strokeWidth: 2.0,
+                              pattern: StrokePattern.dashed(segments: const [6, 4]),
+                            ),
                         if (simState.trail.length >= 2)
                           Polyline(
                             points: simState.trail,
@@ -1048,9 +1080,8 @@ class _MapScreenState extends State<MapScreen> {
                 ],
               ),
             ),
-          ),
 
-          // Barra Superior de Filtros
+          // Barra Superior de Filtros (y Controles Flotantes 2D)
           Positioned(
             top: 10,
             left: 10,
@@ -1131,8 +1162,9 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
 
-          // Indicador de Capa Activa (Topográfico / Satelital / Calles)
-          Positioned(
+          // Indicador de Capa Activa (Topográfico / Satelital / Calles) en modo 2D
+          if (!_modo3D)
+            Positioned(
             top: 48,
             left: 10,
             child: Container(
@@ -1366,8 +1398,9 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
 
-          // Botones Flotantes de Control (Capas, Zoom In, Zoom Out, Reset)
-          Positioned(
+          // Botones Flotantes de Control (solo en modo 2D nativo; en 3D usa los controles MapLibre)
+          if (!_modo3D)
+            Positioned(
             bottom: 20,
             right: 15,
             child: Column(
@@ -1418,5 +1451,29 @@ class _MapScreenState extends State<MapScreen> {
         ],
       ),
     );
+  }
+
+  String _buildEmbed3DUrl() {
+    final tipo = (ApiService.isAdmin || ApiService.isOperador)
+        ? ApiService.selectedTipoActividad
+        : ((ApiService.isReconectador && !ApiService.isCortador) ? 'Reconexion' : 'Corte');
+    final params = <String, String>{
+      'estado': _estadoSeleccionado.toString(),
+      if (ApiService.currentUserSession?.login != null)
+        'usuario': ApiService.currentUserSession!.login,
+      'tipo': tipo,
+      if (ApiService.selectedAsignacionId != null)
+        'idAsignacion': ApiService.selectedAsignacionId.toString(),
+    };
+    if (_selectedItem != null && _selectedItem!.latitud != null && _selectedItem!.longitud != null) {
+      params['lat'] = _selectedItem!.latitud!.toString();
+      params['lon'] = _selectedItem!.longitud!.toString();
+      if (_selectedItem!.codFijo != null) {
+        params['codFijo'] = _selectedItem!.codFijo!.toString();
+      }
+    }
+    return Uri.parse('${ApiService.activeServerUrl}/Mapa/Embed3D')
+        .replace(queryParameters: params)
+        .toString();
   }
 }

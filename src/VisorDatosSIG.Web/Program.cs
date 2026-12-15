@@ -47,10 +47,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("FlutterWebDev", policy =>
     {
-        policy.SetIsOriginAllowed(origin =>
-                Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
-                (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
-                 uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)))
+        policy.SetIsOriginAllowed(_ => true)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();

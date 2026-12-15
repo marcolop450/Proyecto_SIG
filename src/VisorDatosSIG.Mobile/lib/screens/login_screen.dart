@@ -23,6 +23,107 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  void _mostrarConfigServidor() {
+    final ctrl = TextEditingController(text: ApiService.activeServerUrl);
+    String? estadoPrueba;
+    bool okPrueba = false;
+    bool probando = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          title: const Text('Servidor Compartido', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Dirección IP y puerto de VisorDatosSIG.Web (misma red Wi-Fi que la PC):',
+                style: TextStyle(fontSize: 12, color: Color(0xFF575A53)),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ctrl,
+                decoration: const InputDecoration(
+                  labelText: 'Dirección URL',
+                  hintText: 'http://192.168.1.14:5000',
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                ),
+                style: const TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: probando
+                      ? null
+                      : () async {
+                          setDialogState(() {
+                            probando = true;
+                            estadoPrueba = 'Probando conexión...';
+                          });
+                          final (ok, msg) = await ApiService.probarServidor(ctrl.text);
+                          if (!dialogCtx.mounted) return;
+                          setDialogState(() {
+                            probando = false;
+                            okPrueba = ok;
+                            estadoPrueba = msg;
+                          });
+                        },
+                  icon: probando
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.wifi_find, size: 16),
+                  label: const Text('Probar conexión', style: TextStyle(fontSize: 12)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF2E4636),
+                    side: const BorderSide(color: Color(0xFF2E4636)),
+                  ),
+                ),
+              ),
+              if (estadoPrueba != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  estadoPrueba!,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: okPrueba ? const Color(0xFF15803D) : const Color(0xFFB84A39),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                ApiService.setBaseUrl(ctrl.text);
+                Navigator.pop(ctx);
+                setState(() {});
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Servidor actualizado: ${ApiService.activeServerUrl}'),
+                    backgroundColor: const Color(0xFF2E4636),
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2E4636),
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _handleLogin({String? usuario, String? password}) async {
     final user = usuario ?? _userController.text.trim();
     final pass = password ?? _passController.text;
@@ -81,41 +182,87 @@ class _LoginScreenState extends State<LoginScreen> {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: const Color(0xFFC89D3C), width: 1.5),
                     ),
-                    child: Column(
+                    child: Stack(
                       children: [
-                        Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF2E4636),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFC89D3C), width: 1.5),
-                          ),
-                          child: const Icon(
-                            Icons.water_drop_rounded,
-                            color: Colors.white,
-                            size: 28,
+                        Positioned(
+                          top: -8,
+                          right: -8,
+                          child: IconButton(
+                            icon: const Icon(Icons.settings_ethernet, size: 19, color: Color(0xFF575A53)),
+                            tooltip: 'Configurar IP del servidor compartido',
+                            onPressed: _mostrarConfigServidor,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'HidroRed Móvil',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Color(0xFF2C2D2A),
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        const Text(
-                          'Operaciones de Campo y Catastro',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Color(0xFF4F524C),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
+                        Center(
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 56,
+                                height: 56,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF2E4636),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: const Color(0xFFC89D3C), width: 1.5),
+                                ),
+                                child: const Icon(
+                                  Icons.water_drop_rounded,
+                                  color: Colors.white,
+                                  size: 28,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              const Text(
+                                'HidroRed Móvil',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Color(0xFF2C2D2A),
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: -0.4,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              const Text(
+                                'Operaciones de Campo y Catastro',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Color(0xFF4F524C),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              InkWell(
+                                onTap: _mostrarConfigServidor,
+                                borderRadius: BorderRadius.circular(14),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: const Color(0xFFDCD8CC)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.dns_outlined, size: 13, color: Color(0xFF2E4636)),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: Text(
+                                          '${ApiService.activeServerUrl.replaceFirst('http://', '')} · Probar / IP',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF2E4636),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],

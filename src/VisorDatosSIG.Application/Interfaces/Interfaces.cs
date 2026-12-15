@@ -27,12 +27,17 @@ public interface IDijkstraRoutingService
 {
     Task<RutaCalculadaDto> CalcularRutaOptimaAsync(CalcularRutaRequestDto request);
     Task<int> GuardarAsignacionAsync(GuardarAsignacionRequestDto request);
-    Task<List<PuntoRutaDto>> ObtenerAsignacionesPendientesAsync(string usuario, string tipoActividad);
-    Task<MonitoreoRecorridoDto> ObtenerMonitoreoPersonalAsync(string? fecha, string? trabajador, string? actividad);
-    Task<bool> RegistrarPosicionGpsAsync(string usuario, double lat, double lon, double velocidad, double rumbo, double precision, string? estado);
+    Task<List<PuntoRutaDto>> ObtenerAsignacionesPendientesAsync(string usuario, string tipoActividad, int? idAsignacion = null);
+    Task<List<AsignacionResumenDto>> ListarAsignacionesAsync(string? usuario = null, string? tipoActividad = null, string? estado = null);
+    Task<AsignacionDetalleDto?> ObtenerDetalleAsignacionAsync(int idAsignacion);
+    Task<bool> IniciarAsignacionAsync(int idAsignacion);
+    Task<bool> CompletarAsignacionAsync(int idAsignacion, string? observacion = null);
+    Task<MonitoreoRecorridoDto> ObtenerMonitoreoPersonalAsync(string? fecha, string? trabajador, string? actividad, int? idAsignacion = null);
+    Task<List<string>> ObtenerFechasConTelemetriaAsync(string trabajador, string? actividad = null);
+    Task<bool> RegistrarPosicionGpsAsync(string usuario, double lat, double lon, double velocidad, double rumbo, double precision, string? estado, int? idAsignacion = null);
     Task<bool> EjecutarOrdenEnCampoAsync(RegistrarEjecucionOrdenDto dto);
     Task<DashboardGeneralKpisDto> ObtenerDashboardGeneralKpisAsync();
     Task<List<string>> ObtenerTecnicosActivosAsync();
     Task<List<string>> ObtenerTecnicosPorRolAsync(params string[] roles);
-    Task<RutaCalculadaDto> ObtenerRutaVialPendienteAsync(string usuario, string tipoActividad);
+    Task<RutaCalculadaDto> ObtenerRutaVialPendienteAsync(string usuario, string tipoActividad, int? idAsignacion = null);
 }

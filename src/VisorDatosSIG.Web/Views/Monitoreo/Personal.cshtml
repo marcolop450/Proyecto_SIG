@@ -1,12 +1,16 @@
 @model VisorDatosSIG.Application.DTOs.MonitoreoRecorridoDto
 @{
     ViewData["Title"] = "Monitoreo de Personal";
-    var trabajadores = ViewBag.Trabajadores as List<string> ?? new List<string> { "Pedro", "Todos" };
+    var trabajadores = ViewBag.Trabajadores as List<string> ?? new List<string> { "Pedro", "Juan" };
+    var fechasDisponibles = ViewBag.FechasDisponibles as List<string> ?? new List<string>();
+    var asignacionesTecnico = ViewBag.AsignacionesTecnico as List<VisorDatosSIG.Application.DTOs.AsignacionResumenDto> ?? new List<VisorDatosSIG.Application.DTOs.AsignacionResumenDto>();
+    int? idAsigSel = ViewBag.IdAsignacionSeleccionada as int? ?? Model.IdAsignacion;
     bool esPlanificador = (ViewBag.EsPlanificador as bool?) == true;
-    string fechaSel = ViewBag.Fecha as string ?? "2026-09-26";
+    string fechaSel = ViewBag.Fecha as string ?? "2026-12-14";
     string trabajadorSel = ViewBag.Trabajador as string ?? "Pedro";
-    string actividadSel = ViewBag.Actividad as string ?? "Corte";
+    string actividadSel = ViewBag.Actividad as string ?? "Todas";
     var listaPosiciones = Model.Posiciones ?? new List<VisorDatosSIG.Application.DTOs.PosicionGpsDto>();
+    var listaPuntosAsig = Model.PuntosAsignados ?? new List<VisorDatosSIG.Application.DTOs.PuntoRutaDto>();
     var firstPos = listaPosiciones.FirstOrDefault();
     var lastPos = listaPosiciones.LastOrDefault();
     bool hayPosiciones = firstPos != null;
@@ -46,7 +50,7 @@
             <!-- Filtro Fecha -->
             <div class="d-flex align-items-center gap-1">
                 <label for="filtroFecha" class="small text-muted fw-semibold">Fecha:</label>
-                <input type="date" id="filtroFecha" name="fecha" value="@fechaSel" class="form-control form-control-sm" style="width: 140px; border-color: #DFDBD1;" />
+                <input type="date" id="filtroFecha" name="fecha" value="@fechaSel" class="form-control form-control-sm" style="width: 140px; border-color: #DFDBD1;" onchange="this.form.submit()" />
             </div>
 
             @if (esPlanificador)
@@ -54,7 +58,7 @@
                 <!-- Filtro Trabajador -->
                 <div class="d-flex align-items-center gap-1">
                     <label for="filtroTrabajador" class="small text-muted fw-semibold">Trabajador:</label>
-                    <select id="filtroTrabajador" name="trabajador" class="form-select form-select-sm" style="width: 150px; border-color: #DFDBD1;">
+                    <select id="filtroTrabajador" name="trabajador" class="form-select form-select-sm" style="width: 155px; border-color: #DFDBD1;" onchange="this.form.submit()">
                         @foreach (var t in trabajadores)
                         {
                             if (t == trabajadorSel)
@@ -78,6 +82,22 @@
                         <option value="Reconexión" selected="@(actividadSel == "Reconexión")">Reconexión</option>
                     </select>
                 </div>
+
+                @if (asignacionesTecnico.Count > 0)
+                {
+                    <!-- Filtro Asignación específica -->
+                    <div class="d-flex align-items-center gap-1">
+                        <label for="filtroAsignacion" class="small text-muted fw-semibold">Asignación:</label>
+                        <select id="filtroAsignacion" name="idAsignacion" class="form-select form-select-sm" style="width: 210px; border-color: #DFDBD1;" onchange="this.form.submit()">
+                            @foreach (var a in asignacionesTecnico)
+                            {
+                                <option value="@a.IdAsignacion" selected="@(idAsigSel == a.IdAsignacion)">
+                                    #@a.IdAsignacion · @a.TipoActividad (@a.Completados/@a.TotalPuntos · @a.Estado)
+                                </option>
+                            }
+                        </select>
+                    </div>
+                }
             }
             else
             {
@@ -121,6 +141,23 @@
                     <span class="text-muted">Actualización automática:</span> <span class="badge bg-success-subtle text-success">@Model.IntervaloAutoRefreshSeg s</span><br />
                     <span class="text-muted">Distancia recorrida:</span> <strong style="color: #2E4636;">@Model.DistanciaTotalM.ToString("N0") m</strong> por dbo.Vias
                 </div>
+                @if (fechasDisponibles.Count > 0)
+                {
+                    <div class="mt-2">
+                        <div class="text-muted mb-1" style="font-size: 0.71rem;">Fechas con recorrido registrado:</div>
+                        <div class="d-flex flex-wrap gap-1">
+                            @foreach (var fd in fechasDisponibles)
+                            {
+                                bool act = fd == fechaSel;
+                                <a href="@Url.Action("Personal", "Monitoreo", new { fecha = fd, trabajador = trabajadorSel, actividad = actividadSel, idAsignacion = idAsigSel })"
+                                   class="badge text-decoration-none @(act ? "text-white" : "bg-white text-dark border")"
+                                   style="font-size: 0.7rem; @(act ? "background:#2E4636;" : "border-color:#DFDBD1;")">
+                                    @fd
+                                </a>
+                            }
+                        </div>
+                    </div>
+                }
             </div>
 
             <!-- Tarjeta de Trabajador Seleccionado -->
@@ -144,16 +181,56 @@
                 </div>
             </div>
 
-            <!-- Lista de Posiciones y Paradas del Recorrido -->
-            <div class="p-3 flex-grow-1 d-flex flex-column">
-                <div class="fw-bold small text-muted text-uppercase mb-2" style="font-size: 0.72rem;">
-                    Nodos y paradas del recorrido
+            <!-- Lista de Puntos Asignados (Corte / Reconexión) y Telemetría GPS -->
+            <div class="p-3 flex-grow-1 d-flex flex-column" style="min-height: 240px;">
+                <div class="btn-group btn-group-sm w-100 mb-2" role="group">
+                    <button type="button" id="btnTabMoniPuntos" class="btn btn-outline-secondary active" style="font-size: 0.72rem;" onclick="switchTabMoni('puntos')">
+                        Puntos @(Model.Actividad) (@listaPuntosAsig.Count)
+                    </button>
+                    <button type="button" id="btnTabMoniTel" class="btn btn-outline-secondary" style="font-size: 0.72rem;" onclick="switchTabMoni('telemetria')">
+                        Telemetría GPS (@Model.TotalPosiciones)
+                    </button>
                 </div>
-                <div id="listaPosicionesTelemetria" class="flex-grow-1 overflow-y-auto" style="max-height: 360px;">
+
+                <div id="panelMoniPuntos" class="flex-grow-1 overflow-y-auto" style="max-height: 360px;">
+                    @if (listaPuntosAsig.Count == 0)
+                    {
+                        <div class="text-center text-muted py-4 small">
+                            No hay puntos asignados para este técnico / actividad.
+                        </div>
+                    }
+                    else
+                    {
+                        @for (int i = 0; i < listaPuntosAsig.Count; i++)
+                        {
+                            var pt = listaPuntosAsig[i];
+                            bool esDone = pt.Estado == "Cortado" || pt.Estado == "Reconectado";
+                            bool esObs = pt.Estado == "Observado";
+                            string pillColor = esDone ? "#15803D" : (esObs ? "#DC2626" : (Model.Actividad.StartsWith("Recon") ? "#7C3AED" : "#D97706"));
+                            <div class="card p-2 mb-2 border shadow-sm" style="border-color: #DFDBD1; cursor: pointer; font-size: 0.77rem;" onclick="centrarPuntoAsignado(@i)">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="badge rounded-circle text-white d-inline-flex align-items-center justify-content-center" style="width: 22px; height: 22px; background-color: @pillColor; font-size: 0.68rem;">
+                                        @pt.OrdenSecuencia
+                                    </span>
+                                    <span class="font-monospace fw-bold text-dark">Cód. @pt.CodFijo</span>
+                                    <span class="badge" style="font-size: 0.67rem; background: @(esDone ? "#DCFCE7" : (esObs ? "#FEE2E2" : "#FEF3C7")); color: @(esDone ? "#166534" : (esObs ? "#991B1B" : "#92400E"));">
+                                        @pt.Estado
+                                    </span>
+                                </div>
+                                <div class="fw-semibold text-truncate text-dark">@pt.NombreTitular</div>
+                                <div class="text-muted font-monospace" style="font-size: 0.69rem;">
+                                    @pt.Latitud.ToString("0.000000"), @pt.Longitud.ToString("0.000000")
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+
+                <div id="panelMoniTelemetria" class="flex-grow-1 overflow-y-auto" style="max-height: 360px; display: none;">
                     @if (!hayPosiciones)
                     {
                         <div class="text-center text-muted py-4 small">
-                            No existen posiciones registradas para los filtros seleccionados.
+                            No existen posiciones GPS para esta fecha.
                         </div>
                     }
                     else
@@ -187,6 +264,13 @@
 
         <!-- Contenedor del Mapa y Reproductor Inferior -->
         <div id="mapMonitoreoContainer" class="flex-grow-1 position-relative d-flex flex-column moni-map-wrap">
+            <!-- Toggle flotante para inspeccionar red dbo.Vias -->
+            <div class="position-absolute bg-white border rounded px-2 py-1 shadow-sm small" style="top: 10px; right: 12px; z-index: 1040; border-color: #DFDBD1 !important;">
+                <label class="form-check-label d-flex align-items-center gap-1 fw-semibold" style="color: #2E4636; cursor: pointer; font-size: 0.76rem;">
+                    <input type="checkbox" id="chkMoniRedVias" class="form-check-input m-0" onchange="toggleRedViasMoni(this.checked)" />
+                    <span>Ver red dbo.Vias</span>
+                </label>
+            </div>
             <!-- Lienzo Leaflet -->
             <div id="mapMoni"></div>
 
@@ -244,7 +328,10 @@
 @section Scripts {
 <script>
     const posicionesData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Posiciones));
+    const puntosAsignadosData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PuntosAsignados));
     const rutaVialData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.CoordenadasRutaVial));
+    const esReconActividad = '@Model.Actividad'.toLowerCase().startsWith('recon');
+    let markersPuntosAsig = [];
     let mapMoni;
     let markerTecnicoGps;
     let polylineTrayectoria;
@@ -255,6 +342,21 @@
     let isPlaying = false;
     let playbackSpeedFactor = 1.0;
     let pauseSecondsAtStop = 3;
+
+    function switchTabMoni(tab) {
+        const esPts = tab === 'puntos';
+        document.getElementById('panelMoniPuntos').style.display = esPts ? 'block' : 'none';
+        document.getElementById('panelMoniTelemetria').style.display = esPts ? 'none' : 'block';
+        document.getElementById('btnTabMoniPuntos').classList.toggle('active', esPts);
+        document.getElementById('btnTabMoniTel').classList.toggle('active', !esPts);
+    }
+
+    function centrarPuntoAsignado(idx) {
+        if (!mapMoni || !puntosAsignadosData[idx]) return;
+        const p = puntosAsignadosData[idx];
+        mapMoni.flyTo([p.Latitud, p.Longitud], 17);
+        if (markersPuntosAsig[idx]) markersPuntosAsig[idx].openPopup();
+    }
 
     document.addEventListener("DOMContentLoaded", function () {
         initMapaMonitoreo();
@@ -297,8 +399,12 @@
     }
 
     function initMapaMonitoreo() {
-        const startLat = posicionesData.length > 0 ? posicionesData[0].Latitud : -16.379710;
-        const startLon = posicionesData.length > 0 ? posicionesData[0].Longitud : -60.960922;
+        const startLat = posicionesData.length > 0
+            ? posicionesData[0].Latitud
+            : (puntosAsignadosData.length > 0 ? puntosAsignadosData[0].Latitud : -16.379710);
+        const startLon = posicionesData.length > 0
+            ? posicionesData[0].Longitud
+            : (puntosAsignadosData.length > 0 ? puntosAsignadosData[0].Longitud : -60.960922);
 
         mapMoni = L.map('mapMoni', {
             center: [startLat, startLon],
@@ -312,46 +418,67 @@
             attribution: '&copy; OpenStreetMap | Monitoreo Telemetría GPS'
         }).addTo(mapMoni);
 
-        if (posicionesData.length === 0) {
-            return;
-        }
-
         // 1. Trazar guía de trayectoria vial (siguiendo dbo.Vias) + flechas direccionales
         const coordsLine = (rutaVialData && rutaVialData.length > 1)
             ? rutaVialData
-            : posicionesData.map(p => [p.Latitud, p.Longitud]);
+            : (posicionesData.length > 1
+                ? posicionesData.map(p => [p.Latitud, p.Longitud])
+                : puntosAsignadosData.map(p => [p.Latitud, p.Longitud]));
 
-        polylineTrayectoria = L.polyline(coordsLine, {
-            color: '#2563EB',
-            weight: 4,
-            opacity: 0.35,
-            lineJoin: 'round'
-        }).addTo(mapMoni);
-
-        layerArrowsMoni = L.featureGroup().addTo(mapMoni);
-        if (window.GeoRouteUtils && coordsLine.length > 1) {
-            GeoRouteUtils.addDirectionArrows(layerArrowsMoni, coordsLine, '#1F382B');
-        }
-
+        const boundsPts = [];
         if (coordsLine.length > 1) {
-            mapMoni.fitBounds(polylineTrayectoria.getBounds(), { padding: [50, 50] });
+            polylineTrayectoria = L.polyline(coordsLine, {
+                color: esReconActividad ? '#7C3AED' : '#2563EB',
+                weight: 4,
+                opacity: 0.45,
+                lineJoin: 'round'
+            }).addTo(mapMoni);
+
+            layerArrowsMoni = L.featureGroup().addTo(mapMoni);
+            if (window.GeoRouteUtils) {
+                GeoRouteUtils.addDirectionArrows(layerArrowsMoni, coordsLine, '#1F382B');
+            }
+            coordsLine.forEach(c => boundsPts.push(c));
         }
 
-        // 2. Nodos naranjas de las paradas/cortes
+        // 2. Puntos numerados reales de la asignación de Corte / Reconexión (#1, #2, ...) + conectores calle->medidor
         layerNodosParadas = L.featureGroup().addTo(mapMoni);
-        posicionesData.forEach((p, idx) => {
-            if (p.Velocidad === 0 || p.EstadoOperativo.includes("Detenido") || p.EstadoOperativo.includes("Corte")) {
-                const iconOrange = L.divIcon({
-                    className: 'nodo-parada-orange',
-                    html: `<div style="background-color: #F97316; color: white; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 1px 4px rgba(0,0,0,0.4);"></div>`,
-                    iconSize: [14, 14],
-                    iconAnchor: [7, 7]
-                });
-                const m = L.marker([p.Latitud, p.Longitud], { icon: iconOrange })
-                    .bindPopup(`<strong>Parada #${idx + 1}</strong><br>${p.EstadoOperativo}<br>Hora: ${p.FechaHora.substring(11, 19)}`);
-                layerNodosParadas.addLayer(m);
+        markersPuntosAsig = [];
+        puntosAsignadosData.forEach((p, idx) => {
+            const st = p.Estado || 'Pendiente';
+            const colorPin = (st === 'Cortado' || st === 'Reconectado')
+                ? '#15803D'
+                : (st === 'Observado' ? '#DC2626' : (esReconActividad ? '#7C3AED' : '#D97706'));
+            if (p.AccesoCalleLat && p.AccesoCalleLon) {
+                L.polyline([[p.AccesoCalleLat, p.AccesoCalleLon], [p.Latitud, p.Longitud]], {
+                    color: colorPin,
+                    weight: 2.2,
+                    dashArray: '5, 5',
+                    opacity: 0.85
+                }).addTo(layerNodosParadas);
             }
+            const numIcon = L.divIcon({
+                className: 'moni-pin-punto',
+                html: `<div style="background:${colorPin};color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4);">${p.OrdenSecuencia}</div>`,
+                iconSize: [26, 26],
+                iconAnchor: [13, 13]
+            });
+            const popupHtml = `<strong>#${p.OrdenSecuencia} · Cód. ${p.CodFijo || '-'}</strong><br>${p.NombreTitular || ''}<br>Estado: <strong>${st}</strong>${p.LecturaMedidor ? `<br>Lectura: ${p.LecturaMedidor}` : ''}${p.Observacion ? `<br>${p.Observacion}` : ''}`;
+            const mk = L.marker([p.Latitud, p.Longitud], { icon: numIcon, zIndexOffset: 1000 }).bindPopup(popupHtml);
+            layerNodosParadas.addLayer(mk);
+            markersPuntosAsig.push(mk);
+            boundsPts.push([p.Latitud, p.Longitud]);
         });
+
+        if (boundsPts.length > 1) {
+            mapMoni.fitBounds(boundsPts, { padding: [50, 50] });
+        } else if (boundsPts.length === 1) {
+            mapMoni.setView(boundsPts[0], 17);
+        }
+
+        if (posicionesData.length === 0) {
+            return;
+        }
 
         // 3. Animador fluido 60 FPS punto a punto sobre la red vial
         moniAnimator = crearAnimatorMonitoreo();
@@ -393,6 +520,27 @@
         if (activeCard) {
             activeCard.classList.add('border-dark', 'bg-light');
             activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }
+
+    let layerRedViasMoni = null;
+    function toggleRedViasMoni(mostrar) {
+        if (!mapMoni) return;
+        if (mostrar) {
+            if (layerRedViasMoni) {
+                layerRedViasMoni.addTo(mapMoni);
+                return;
+            }
+            fetch('/api/capas/vias')
+                .then(r => r.json())
+                .then(data => {
+                    layerRedViasMoni = L.geoJSON(data, {
+                        style: { color: '#334155', weight: 2.2, opacity: 0.72 }
+                    }).addTo(mapMoni);
+                    layerRedViasMoni.bringToBack();
+                }).catch(() => {});
+        } else if (layerRedViasMoni && mapMoni.hasLayer(layerRedViasMoni)) {
+            mapMoni.removeLayer(layerRedViasMoni);
         }
     }
 

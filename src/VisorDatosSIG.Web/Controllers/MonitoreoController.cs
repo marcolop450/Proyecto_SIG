@@ -19,7 +19,7 @@ public class MonitoreoController : Controller
     [Route("MonitoreoPersonal.aspx")]
     [Route("MoniCortes.aspx")]
     [Route("MoniReconexion.aspx")]
-    public async Task<IActionResult> Personal(string? fecha = "2026-09-26", string? trabajador = null, string? actividad = "Corte")
+    public async Task<IActionResult> Personal(string? fecha = null, string? trabajador = null, string? actividad = "Todas", int? idAsignacion = null)
     {
         bool esPlanificador = User.IsInRole("Administrador") || User.IsInRole("Operador");
         string targetActividad;
@@ -33,7 +33,7 @@ public class MonitoreoController : Controller
         }
         else
         {
-            targetActividad = !string.IsNullOrWhiteSpace(actividad) ? actividad : "Corte";
+            targetActividad = !string.IsNullOrWhiteSpace(actividad) ? actividad : "Todas";
             bool esCorte = targetActividad.Equals("Corte", StringComparison.OrdinalIgnoreCase);
             bool esReconexion = targetActividad.StartsWith("Recon", StringComparison.OrdinalIgnoreCase);
 
@@ -47,10 +47,6 @@ public class MonitoreoController : Controller
             {
                 tecnicos.Add(esReconexion ? "Juan" : "Pedro");
             }
-            if (!tecnicos.Contains("Todos"))
-            {
-                tecnicos.Add("Todos");
-            }
 
             targetTrabajador = (!string.IsNullOrWhiteSpace(trabajador) && tecnicos.Contains(trabajador))
                 ? trabajador
@@ -59,12 +55,38 @@ public class MonitoreoController : Controller
             ViewBag.Trabajadores = tecnicos;
         }
 
+        string? tipoFiltroAsig = targetActividad.Equals("Todas", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : (targetActividad.StartsWith("Recon", StringComparison.OrdinalIgnoreCase) ? "Reconexion" : "Corte");
+
+        var asignacionesTecnico = await _routingService.ListarAsignacionesAsync(targetTrabajador, tipoFiltroAsig);
+        int? targetAsigId = idAsignacion.HasValue && asignacionesTecnico.Any(a => a.IdAsignacion == idAsignacion.Value)
+            ? idAsignacion.Value
+            : asignacionesTecnico.FirstOrDefault()?.IdAsignacion;
+
+        var fechasDisponibles = await _routingService.ObtenerFechasConTelemetriaAsync(targetTrabajador, targetActividad);
+        string fechaResuelta = !string.IsNullOrWhiteSpace(fecha)
+            ? fecha
+            : (fechasDisponibles.FirstOrDefault() ?? DateTime.Today.ToString("yyyy-MM-dd"));
+
+        if (!string.IsNullOrWhiteSpace(fecha) && fechasDisponibles.Count > 0 && !fechasDisponibles.Contains(fecha))
+        {
+            var check = await _routingService.ObtenerMonitoreoPersonalAsync(fecha, targetTrabajador, targetActividad, targetAsigId);
+            if (check.TotalPosiciones == 0)
+            {
+                fechaResuelta = fechasDisponibles[0];
+            }
+        }
+
         ViewBag.EsPlanificador = esPlanificador;
-        ViewBag.Fecha = fecha ?? "2026-09-26";
+        ViewBag.Fecha = fechaResuelta;
         ViewBag.Trabajador = targetTrabajador;
         ViewBag.Actividad = targetActividad;
+        ViewBag.FechasDisponibles = fechasDisponibles;
+        ViewBag.AsignacionesTecnico = asignacionesTecnico;
+        ViewBag.IdAsignacionSeleccionada = targetAsigId;
 
-        var monitoreo = await _routingService.ObtenerMonitoreoPersonalAsync(fecha, targetTrabajador, targetActividad);
+        var monitoreo = await _routingService.ObtenerMonitoreoPersonalAsync(fechaResuelta, targetTrabajador, targetActividad, targetAsigId);
         return View(monitoreo);
     }
 }

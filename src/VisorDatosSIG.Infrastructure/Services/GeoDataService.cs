@@ -313,6 +313,67 @@ public class GeoDataService : IGeoDataService
             commandType: System.Data.CommandType.StoredProcedure
         );
 
+        if (res != null)
+        {
+            // Propagar coherencia a las órdenes pendientes si el suministro salió de su cola operativa
+            if (nuevoEstado != 2)
+            {
+                string estadoCierre = nuevoEstado == 3 ? "Cortado" : "Observado";
+                await conn.ExecuteAsync(
+                    @"UPDATE d
+                         SET d.EstadoOrden = @EstadoCierre,
+                             d.Observacion = COALESCE(NULLIF(d.Observacion, N''), @Obs),
+                             d.FechaEjecucion = ISNULL(d.FechaEjecucion, SYSDATETIME())
+                      FROM dbo.DetalleAsignacion d
+                      INNER JOIN dbo.Asignaciones a ON a.IdAsignacion = d.IdAsignacion
+                      WHERE d.CodFijo = @CodFijo
+                        AND d.EstadoOrden = N'Pendiente'
+                        AND a.TipoActividad = N'Corte'
+                        AND a.Estado IN (N'Pendiente', N'En Curso');",
+                    new
+                    {
+                        EstadoCierre = estadoCierre,
+                        Obs = $"Actualizado manualmente a estado {nuevoEstado} por {usuario}",
+                        CodFijo = codFijo
+                    });
+            }
+
+            if (nuevoEstado != 3)
+            {
+                string estadoCierre = nuevoEstado == 1 ? "Reconectado" : "Observado";
+                await conn.ExecuteAsync(
+                    @"UPDATE d
+                         SET d.EstadoOrden = @EstadoCierre,
+                             d.Observacion = COALESCE(NULLIF(d.Observacion, N''), @Obs),
+                             d.FechaEjecucion = ISNULL(d.FechaEjecucion, SYSDATETIME())
+                      FROM dbo.DetalleAsignacion d
+                      INNER JOIN dbo.Asignaciones a ON a.IdAsignacion = d.IdAsignacion
+                      WHERE d.CodFijo = @CodFijo
+                        AND d.EstadoOrden = N'Pendiente'
+                        AND a.TipoActividad = N'Reconexion'
+                        AND a.Estado IN (N'Pendiente', N'En Curso');",
+                    new
+                    {
+                        EstadoCierre = estadoCierre,
+                        Obs = $"Actualizado manualmente a estado {nuevoEstado} por {usuario}",
+                        CodFijo = codFijo
+                    });
+            }
+
+            await conn.ExecuteAsync(
+                @"UPDATE a
+                     SET a.Estado = N'Finalizado',
+                         a.FechaInicio = ISNULL(a.FechaInicio, SYSDATETIME()),
+                         a.FechaFin = ISNULL(a.FechaFin, SYSDATETIME())
+                  FROM dbo.Asignaciones a
+                  WHERE a.Estado IN (N'Pendiente', N'En Curso')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM dbo.DetalleAsignacion d
+                        WHERE d.IdAsignacion = a.IdAsignacion
+                          AND d.EstadoOrden = N'Pendiente'
+                    );");
+        }
+
         return res != null;
     }
 }

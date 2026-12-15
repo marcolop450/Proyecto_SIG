@@ -34,11 +34,17 @@ class _SearchScreenState extends State<SearchScreen> {
     if (widget.initialQuery != null) {
       _searchController.text = widget.initialQuery!;
     }
+    ApiService.dataVersion.addListener(_onExternalDataChanged);
     _ejecutarBusqueda();
+  }
+
+  void _onExternalDataChanged() {
+    if (mounted) _ejecutarBusqueda();
   }
 
   @override
   void dispose() {
+    ApiService.dataVersion.removeListener(_onExternalDataChanged);
     _debounce?.cancel();
     _searchController.dispose();
     super.dispose();

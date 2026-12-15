@@ -2,8 +2,43 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import 'login_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  void _editarServidor() {
+    final ctrl = TextEditingController(text: ApiService.activeServerUrl);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Servidor Compartido', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: TextField(
+          controller: ctrl,
+          decoration: const InputDecoration(
+            labelText: 'URL del Servidor Web',
+            hintText: 'http://192.168.1.10:5000',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () {
+              ApiService.setBaseUrl(ctrl.text);
+              Navigator.pop(ctx);
+              setState(() {});
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2E4636), foregroundColor: Colors.white),
+            child: const Text('Aplicar'),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _cerrarSesion(BuildContext context) {
     showDialog(
@@ -204,10 +239,27 @@ class ProfileScreen extends StatelessWidget {
                       ),
                     ),
                     const Divider(height: 16),
+                    _buildInfoTecnica(
+                      'Estado de Datos:',
+                      ApiService.isOfflineMode ? 'Modo Local Autónomo' : 'En línea - SQL Server Compartido',
+                    ),
                     _buildInfoTecnica('Criptografía:', 'PBKDF2 SHA-256 (100.000 iteraciones)'),
                     _buildInfoTecnica('Sistema de Referencia:', 'WGS 84 (EPSG:4326)'),
                     _buildInfoTecnica('Endpoint Activo:', ApiService.baseUrl),
                     _buildInfoTecnica('Municipio:', 'San Ignacio de Velasco, Santa Cruz'),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        onPressed: _editarServidor,
+                        icon: const Icon(Icons.settings_ethernet, size: 15),
+                        label: const Text('Configurar IP del Servidor', style: TextStyle(fontSize: 12)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF2E4636),
+                          side: const BorderSide(color: Color(0xFF2E4636)),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

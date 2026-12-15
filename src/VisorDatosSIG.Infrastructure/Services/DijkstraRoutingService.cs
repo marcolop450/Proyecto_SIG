@@ -51,7 +51,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
                        Geom.STAsText() AS Wkt
                 FROM dbo.Vias
                 WHERE Geom IS NOT NULL
-                  AND (TipoVia IS NULL OR LOWER(LTRIM(RTRIM(TipoVia))) NOT IN ('path', 'footway', 'track', 'raceway', 'steps', 'pedestrian', 'cycleway'));";
+                  AND (TipoVia IS NULL OR LOWER(LTRIM(RTRIM(TipoVia))) NOT IN ('path', 'footway', 'raceway', 'steps', 'pedestrian', 'cycleway'));";
             var rows = conn.Query<dynamic>(sql);
 
             _adjacency.Clear();
@@ -265,47 +265,33 @@ public class DijkstraRoutingService : IDijkstraRoutingService
 
         byte estadoRequerido = request.TipoActividad.Equals("Reconexion", StringComparison.OrdinalIgnoreCase) ? (byte)3 : (byte)2;
 
-        // 1. Obtener candidatos de la base de datos según el estado operativo
+        // 1. Obtener candidatos de la base de datos según el estado operativo,
+        // excluyendo códigos que ya tienen orden pendiente en otra asignación activa
         string sqlCandidatos = @"
             SELECT TOP (@Cantidad) 
-                IdCodigo, CodFijo, Nombre, Latitud, Longitud, Estado
-            FROM dbo.CodigosFijos
-            WHERE Estado = @Estado AND Latitud IS NOT NULL AND Longitud IS NOT NULL
-            ORDER BY (POWER(Latitud - @StartLat, 2) + POWER(Longitud - @StartLon, 2)) ASC;";
+                c.IdCodigo, c.CodFijo, c.Nombre, c.Latitud, c.Longitud, c.Estado
+            FROM dbo.CodigosFijos c
+            WHERE c.Estado = @Estado
+              AND c.Latitud IS NOT NULL
+              AND c.Longitud IS NOT NULL
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM dbo.DetalleAsignacion d
+                  INNER JOIN dbo.Asignaciones a ON a.IdAsignacion = d.IdAsignacion
+                  WHERE d.CodFijo = c.CodFijo
+                    AND d.EstadoOrden = N'Pendiente'
+                    AND a.TipoActividad = @TipoActividad
+                    AND a.Estado IN (N'Pendiente', N'En Curso')
+              )
+            ORDER BY (POWER(c.Latitud - @StartLat, 2) + POWER(c.Longitud - @StartLon, 2)) ASC;";
 
         var medidores = (await conn.QueryAsync<dynamic>(sqlCandidatos, new {
             Cantidad = request.CantidadCodigos,
             Estado = estadoRequerido,
+            TipoActividad = request.TipoActividad,
             StartLat = request.PuntoPartidaLat,
             StartLon = request.PuntoPartidaLon
         })).ToList();
-
-        // 2. Si hay asignaciones pendientes del técnico, incluirlas al inicio para ruta acumulada
-        if (!string.IsNullOrWhiteSpace(request.UsuarioTecnico))
-        {
-            string sqlPendientes = @"
-                SELECT d.IdDetalle, d.IdCodigo, d.CodFijo, d.NombreTitular AS Nombre, d.DestinoLat AS Latitud, d.DestinoLon AS Longitud, @EstadoReq AS Estado
-                FROM dbo.DetalleAsignacion d
-                INNER JOIN dbo.Asignaciones a ON a.IdAsignacion = d.IdAsignacion
-                INNER JOIN dbo.Usuarios u ON u.IdUsuario = a.IdUsuario
-                WHERE (u.Login = @Usuario OR u.Nombre = @Usuario)
-                  AND a.TipoActividad = @TipoActividad
-                  AND d.EstadoOrden = N'Pendiente'
-                ORDER BY d.OrdenSecuencia;";
-
-            var pendientes = (await conn.QueryAsync<dynamic>(sqlPendientes, new {
-                Usuario = request.UsuarioTecnico,
-                TipoActividad = request.TipoActividad,
-                EstadoReq = estadoRequerido
-            })).ToList();
-            if (pendientes.Any())
-            {
-                // Combinar sin duplicar
-                var existingCodFijos = new HashSet<int?>(pendientes.Select(p => (int?)p.CodFijo));
-                var nuevos = medidores.Where(m => !existingCodFijos.Contains((int?)m.CodFijo)).ToList();
-                medidores = pendientes.Concat(nuevos).ToList();
-            }
-        }
 
         if (medidores.Count == 0)
         {
@@ -400,9 +386,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
         double velKmH = 20.0;
         int tiempoMin = (int)Math.Ceiling((distanciaAcumulada / 1000.0) / velKmH * 60.0);
 
-        string mensaje = request.TipoActividad.Equals("Reconexion", StringComparison.OrdinalIgnoreCase)
-            ? $"Ruta acumulada sobre dbo.Vias calculada con {puntosOrdenados.Count} puntos. Revise el orden antes de guardar."
-            : $"Ruta calculada con red local dbo.Vias / Dijkstra. Revise el orden antes de guardar.";
+        string mensaje = $"Ruta óptima calculada sobre dbo.Vias / Dijkstra con {puntosOrdenados.Count} códigos disponibles. Revise el orden antes de guardar.";
 
         // Generar GeoJSON
         var geojsonFeatures = new List<object>();
@@ -605,27 +589,6 @@ public class DijkstraRoutingService : IDijkstraRoutingService
                 idUsuario = 1; // Default a admin si no se encuentra
             }
 
-            // Reemplazar asignaciones pendientes previas del mismo tecnico y tipo para evitar ordenes duplicadas (1,1,2,2)
-            const string sqlReemplazarPrevias = @"
-                UPDATE d
-                SET d.EstadoOrden = N'Reemplazada'
-                FROM dbo.DetalleAsignacion d
-                INNER JOIN dbo.Asignaciones a ON a.IdAsignacion = d.IdAsignacion
-                WHERE a.IdUsuario = @IdUsuario
-                  AND a.TipoActividad = @TipoActividad
-                  AND d.EstadoOrden = N'Pendiente';
-
-                UPDATE dbo.Asignaciones
-                SET Estado = N'Reemplazada'
-                WHERE IdUsuario = @IdUsuario
-                  AND TipoActividad = @TipoActividad
-                  AND Estado = N'Pendiente';";
-
-            await conn.ExecuteAsync(sqlReemplazarPrevias, new {
-                IdUsuario = idUsuario,
-                request.TipoActividad
-            }, trans);
-
             const string sqlAsig = @"
                 INSERT INTO dbo.Asignaciones 
                 (IdUsuario, TipoActividad, FechaAsignacion, Estado, PuntoPartidaLat, PuntoPartidaLon, CantidadPuntos, DistanciaTotalM)
@@ -669,7 +632,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
         }
     }
 
-    public async Task<List<PuntoRutaDto>> ObtenerAsignacionesPendientesAsync(string usuario, string tipoActividad)
+    public async Task<List<PuntoRutaDto>> ObtenerAsignacionesPendientesAsync(string usuario, string tipoActividad, int? idAsignacion = null)
     {
         using var conn = new SqlConnection(_connectionString);
         await conn.OpenAsync();
@@ -677,6 +640,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
         const string sql = @"
             SELECT 
                 d.IdDetalle,
+                d.IdAsignacion,
                 d.OrdenSecuencia,
                 d.IdCodigo,
                 d.CodFijo,
@@ -684,50 +648,283 @@ public class DijkstraRoutingService : IDijkstraRoutingService
                 d.DestinoLat AS Latitud,
                 d.DestinoLon AS Longitud,
                 d.EstadoOrden AS Estado,
+                d.LecturaMedidor,
+                d.Observacion,
+                d.FechaEjecucion,
                 0.0 AS DistanciaTramoM,
                 0.0 AS DistanciaAcumuladaM
             FROM dbo.DetalleAsignacion d
             INNER JOIN dbo.Asignaciones a ON a.IdAsignacion = d.IdAsignacion
             INNER JOIN dbo.Usuarios u ON u.IdUsuario = a.IdUsuario
-            WHERE (u.Login = @Usuario OR u.Nombre = @Usuario)
-              AND a.TipoActividad = @TipoActividad
+            WHERE (@IdAsignacion IS NOT NULL OR (u.Login = @Usuario OR u.Nombre = @Usuario))
+              AND (@IdAsignacion IS NOT NULL OR a.TipoActividad = @TipoActividad)
+              AND (@IdAsignacion IS NULL OR d.IdAsignacion = @IdAsignacion)
+              AND a.Estado IN (N'Pendiente', N'En Curso')
               AND d.EstadoOrden = N'Pendiente'
-            ORDER BY d.OrdenSecuencia;";
+            ORDER BY d.IdAsignacion ASC, d.OrdenSecuencia ASC;";
 
-        var rows = (await conn.QueryAsync<PuntoRutaDto>(sql, new { Usuario = usuario, TipoActividad = tipoActividad })).ToList();
+        var rows = (await conn.QueryAsync<PuntoRutaDto>(sql, new { Usuario = usuario, TipoActividad = tipoActividad, IdAsignacion = idAsignacion })).ToList();
         return rows;
     }
 
-    public async Task<RutaCalculadaDto> ObtenerRutaVialPendienteAsync(string usuario, string tipoActividad)
+    public async Task<List<AsignacionResumenDto>> ListarAsignacionesAsync(string? usuario = null, string? tipoActividad = null, string? estado = null)
     {
-        var puntos = await ObtenerAsignacionesPendientesAsync(usuario, tipoActividad);
-        if (puntos.Count == 0)
-        {
-            return new RutaCalculadaDto
-            {
-                TipoActividad = tipoActividad,
-                UsuarioTecnico = usuario,
-                Mensaje = "No hay ordenes pendientes."
-            };
-        }
-
         using var conn = new SqlConnection(_connectionString);
         await conn.OpenAsync();
-        const string sqlStart = @"
-            SELECT TOP 1 a.PuntoPartidaLat, a.PuntoPartidaLon
+
+        const string sql = @"
+            SELECT
+                a.IdAsignacion,
+                a.IdUsuario,
+                u.Login AS UsuarioTecnico,
+                u.Nombre AS NombreTecnico,
+                a.TipoActividad,
+                a.FechaAsignacion,
+                a.FechaInicio,
+                a.FechaFin,
+                a.Estado,
+                COUNT(d.IdDetalle) AS TotalPuntos,
+                SUM(CASE WHEN d.EstadoOrden IN (N'Cortado', N'Reconectado', N'Observado') THEN 1 ELSE 0 END) AS Completados,
+                SUM(CASE WHEN d.EstadoOrden = N'Pendiente' THEN 1 ELSE 0 END) AS Pendientes,
+                SUM(CASE WHEN d.EstadoOrden = N'Observado' THEN 1 ELSE 0 END) AS Observados,
+                ISNULL(a.DistanciaTotalM, 0) AS DistanciaTotalM,
+                ISNULL(a.PuntoPartidaLat, -16.37971016) AS PuntoPartidaLat,
+                ISNULL(a.PuntoPartidaLon, -60.96092220) AS PuntoPartidaLon
             FROM dbo.Asignaciones a
             INNER JOIN dbo.Usuarios u ON u.IdUsuario = a.IdUsuario
-            WHERE (u.Login = @Usuario OR u.Nombre = @Usuario)
-              AND a.TipoActividad = @TipoActividad
-              AND a.Estado = N'Pendiente'
-            ORDER BY a.IdAsignacion DESC;";
-        var startRow = await conn.QueryFirstOrDefaultAsync<dynamic>(sqlStart, new { Usuario = usuario, TipoActividad = tipoActividad });
+            LEFT JOIN dbo.DetalleAsignacion d ON d.IdAsignacion = a.IdAsignacion
+            WHERE a.Estado <> N'Reemplazada'
+              AND (@Usuario IS NULL OR @Usuario = N'' OR @Usuario = N'Todos' OR u.Login = @Usuario OR u.Nombre = @Usuario)
+              AND (@TipoActividad IS NULL OR @TipoActividad = N'' OR @TipoActividad = N'Todas' OR a.TipoActividad = @TipoActividad)
+              AND (@Estado IS NULL OR @Estado = N'' OR @Estado = N'Todos' OR a.Estado = @Estado)
+            GROUP BY a.IdAsignacion, a.IdUsuario, u.Login, u.Nombre, a.TipoActividad,
+                     a.FechaAsignacion, a.FechaInicio, a.FechaFin, a.Estado,
+                     a.DistanciaTotalM, a.PuntoPartidaLat, a.PuntoPartidaLon
+            ORDER BY
+                CASE a.Estado WHEN N'En Curso' THEN 0 WHEN N'Pendiente' THEN 1 WHEN N'Finalizado' THEN 2 ELSE 3 END ASC,
+                a.IdAsignacion DESC;";
 
-        double startLat = startRow?.PuntoPartidaLat != null ? (double)startRow.PuntoPartidaLat : puntos[0].Latitud;
-        double startLon = startRow?.PuntoPartidaLon != null ? (double)startRow.PuntoPartidaLon : puntos[0].Longitud;
+        return (await conn.QueryAsync<AsignacionResumenDto>(sql, new
+        {
+            Usuario = usuario,
+            TipoActividad = tipoActividad,
+            Estado = estado
+        })).ToList();
+    }
 
+    public async Task<AsignacionDetalleDto?> ObtenerDetalleAsignacionAsync(int idAsignacion)
+    {
+        using var conn = new SqlConnection(_connectionString);
+        await conn.OpenAsync();
+
+        const string sqlHead = @"
+            SELECT
+                a.IdAsignacion,
+                a.IdUsuario,
+                u.Login AS UsuarioTecnico,
+                u.Nombre AS NombreTecnico,
+                a.TipoActividad,
+                a.FechaAsignacion,
+                a.FechaInicio,
+                a.FechaFin,
+                a.Estado,
+                COUNT(d.IdDetalle) AS TotalPuntos,
+                SUM(CASE WHEN d.EstadoOrden IN (N'Cortado', N'Reconectado', N'Observado') THEN 1 ELSE 0 END) AS Completados,
+                SUM(CASE WHEN d.EstadoOrden = N'Pendiente' THEN 1 ELSE 0 END) AS Pendientes,
+                SUM(CASE WHEN d.EstadoOrden = N'Observado' THEN 1 ELSE 0 END) AS Observados,
+                ISNULL(a.DistanciaTotalM, 0) AS DistanciaTotalM,
+                ISNULL(a.PuntoPartidaLat, -16.37971016) AS PuntoPartidaLat,
+                ISNULL(a.PuntoPartidaLon, -60.96092220) AS PuntoPartidaLon
+            FROM dbo.Asignaciones a
+            INNER JOIN dbo.Usuarios u ON u.IdUsuario = a.IdUsuario
+            LEFT JOIN dbo.DetalleAsignacion d ON d.IdAsignacion = a.IdAsignacion
+            WHERE a.IdAsignacion = @IdAsignacion
+            GROUP BY a.IdAsignacion, a.IdUsuario, u.Login, u.Nombre, a.TipoActividad,
+                     a.FechaAsignacion, a.FechaInicio, a.FechaFin, a.Estado,
+                     a.DistanciaTotalM, a.PuntoPartidaLat, a.PuntoPartidaLon;";
+
+        var head = await conn.QueryFirstOrDefaultAsync<AsignacionResumenDto>(sqlHead, new { IdAsignacion = idAsignacion });
+        if (head == null) return null;
+
+        const string sqlDet = @"
+            SELECT
+                d.IdDetalle,
+                d.IdAsignacion,
+                d.OrdenSecuencia,
+                d.IdCodigo,
+                d.CodFijo,
+                d.NombreTitular,
+                d.DestinoLat AS Latitud,
+                d.DestinoLon AS Longitud,
+                d.EstadoOrden AS Estado,
+                d.LecturaMedidor,
+                d.Observacion,
+                d.FechaEjecucion,
+                0.0 AS DistanciaTramoM,
+                0.0 AS DistanciaAcumuladaM
+            FROM dbo.DetalleAsignacion d
+            WHERE d.IdAsignacion = @IdAsignacion
+            ORDER BY d.OrdenSecuencia ASC;";
+
+        var puntos = (await conn.QueryAsync<PuntoRutaDto>(sqlDet, new { IdAsignacion = idAsignacion })).ToList();
+        var (rutaCoords, distAcum, tiempoMin) = ConstruirRutaVialPuntos(head.PuntoPartidaLat, head.PuntoPartidaLon, puntos);
+
+        return new AsignacionDetalleDto
+        {
+            Asignacion = head,
+            Puntos = puntos,
+            CoordenadasRuta = rutaCoords,
+            DistanciaTotalM = Math.Round(distAcum > 0 ? distAcum : head.DistanciaTotalM, 1),
+            TiempoEstimadoMinutos = tiempoMin
+        };
+    }
+
+    public async Task<bool> IniciarAsignacionAsync(int idAsignacion)
+    {
+        using var conn = new SqlConnection(_connectionString);
+        await conn.OpenAsync();
+
+        const string sql = @"
+            UPDATE dbo.Asignaciones
+               SET Estado = N'En Curso',
+                   FechaInicio = ISNULL(FechaInicio, SYSDATETIME())
+             WHERE IdAsignacion = @IdAsignacion
+               AND Estado IN (N'Pendiente', N'En Curso');";
+
+        int rows = await conn.ExecuteAsync(sql, new { IdAsignacion = idAsignacion });
+        return rows > 0;
+    }
+
+    public async Task<bool> CompletarAsignacionAsync(int idAsignacion, string? observacion = null)
+    {
+        using var conn = new SqlConnection(_connectionString);
+        await conn.OpenAsync();
+        using var trans = conn.BeginTransaction();
+
+        try
+        {
+            var asig = await conn.QueryFirstOrDefaultAsync<dynamic>(
+                "SELECT IdAsignacion, TipoActividad, Estado FROM dbo.Asignaciones WHERE IdAsignacion = @IdAsignacion;",
+                new { IdAsignacion = idAsignacion }, trans);
+            if (asig == null)
+            {
+                trans.Rollback();
+                return false;
+            }
+
+            string tipo = (string)asig.TipoActividad;
+            string estadoFinalOrden = tipo.Equals("Reconexion", StringComparison.OrdinalIgnoreCase) ? "Reconectado" : "Cortado";
+            byte nuevoEstadoSuministro = tipo.Equals("Reconexion", StringComparison.OrdinalIgnoreCase) ? (byte)1 : (byte)3;
+            string obsTexto = string.IsNullOrWhiteSpace(observacion)
+                ? "Asignación completada y cerrada operativamente"
+                : observacion.Trim();
+
+            var codFijosPendientes = (await conn.QueryAsync<int>(
+                @"SELECT DISTINCT CodFijo
+                  FROM dbo.DetalleAsignacion
+                  WHERE IdAsignacion = @IdAsignacion
+                    AND EstadoOrden = N'Pendiente'
+                    AND CodFijo IS NOT NULL;",
+                new { IdAsignacion = idAsignacion }, trans)).ToList();
+
+            await conn.ExecuteAsync(
+                @"UPDATE dbo.DetalleAsignacion
+                     SET EstadoOrden = @EstadoOrden,
+                         Observacion = CASE WHEN Observacion IS NULL OR Observacion = N'' THEN @Obs ELSE Observacion END,
+                         FechaEjecucion = ISNULL(FechaEjecucion, SYSDATETIME()),
+                         EjecutadoLat = ISNULL(EjecutadoLat, DestinoLat),
+                         EjecutadoLon = ISNULL(EjecutadoLon, DestinoLon)
+                   WHERE IdAsignacion = @IdAsignacion
+                     AND EstadoOrden = N'Pendiente';",
+                new { EstadoOrden = estadoFinalOrden, Obs = obsTexto, IdAsignacion = idAsignacion }, trans);
+
+            if (codFijosPendientes.Count > 0)
+            {
+                await conn.ExecuteAsync(
+                    @"UPDATE dbo.CodigosFijos
+                         SET Estado = @NuevoEstado,
+                             FechaCambioEstado = SYSDATETIME()
+                       WHERE CodFijo IN @Codigos;",
+                    new { NuevoEstado = nuevoEstadoSuministro, Codigos = codFijosPendientes }, trans);
+            }
+
+            await conn.ExecuteAsync(
+                @"UPDATE dbo.Asignaciones
+                     SET Estado = N'Finalizado',
+                         FechaInicio = ISNULL(FechaInicio, SYSDATETIME()),
+                         FechaFin = SYSDATETIME()
+                   WHERE IdAsignacion = @IdAsignacion;",
+                new { IdAsignacion = idAsignacion }, trans);
+
+            trans.Commit();
+            return true;
+        }
+        catch
+        {
+            trans.Rollback();
+            throw;
+        }
+    }
+
+    public async Task<RutaCalculadaDto> ObtenerRutaVialPendienteAsync(string usuario, string tipoActividad, int? idAsignacion = null)
+    {
+        using var conn = new SqlConnection(_connectionString);
+        await conn.OpenAsync();
+
+        int? resolvedAsigId = idAsignacion;
+        if (!resolvedAsigId.HasValue || resolvedAsigId.Value <= 0)
+        {
+            resolvedAsigId = await conn.QueryFirstOrDefaultAsync<int?>(@"
+                SELECT TOP 1 a.IdAsignacion
+                FROM dbo.Asignaciones a
+                INNER JOIN dbo.Usuarios u ON u.IdUsuario = a.IdUsuario
+                WHERE (u.Login = @Usuario OR u.Nombre = @Usuario)
+                  AND a.TipoActividad = @TipoActividad
+                  AND a.Estado IN (N'En Curso', N'Pendiente')
+                ORDER BY CASE a.Estado WHEN N'En Curso' THEN 0 ELSE 1 END, a.IdAsignacion DESC;",
+                new { Usuario = usuario, TipoActividad = tipoActividad });
+        }
+
+        if (resolvedAsigId.HasValue && resolvedAsigId.Value > 0)
+        {
+            var det = await ObtenerDetalleAsignacionAsync(resolvedAsigId.Value);
+            if (det != null && det.Puntos.Count > 0)
+            {
+                return new RutaCalculadaDto
+                {
+                    TipoActividad = det.Asignacion.TipoActividad,
+                    UsuarioTecnico = det.Asignacion.UsuarioTecnico,
+                    PuntoPartidaLat = det.Asignacion.PuntoPartidaLat,
+                    PuntoPartidaLon = det.Asignacion.PuntoPartidaLon,
+                    CantidadPuntos = det.Puntos.Count,
+                    DistanciaTotalM = det.DistanciaTotalM,
+                    TiempoEstimadoMinutos = det.TiempoEstimadoMinutos,
+                    VelocidadKmH = 20.0,
+                    Mensaje = $"Ruta vial de asignación #{resolvedAsigId.Value} ({det.Puntos.Count} puntos).",
+                    Puntos = det.Puntos,
+                    CoordenadasRuta = det.CoordenadasRuta
+                };
+            }
+        }
+
+        return new RutaCalculadaDto
+        {
+            TipoActividad = tipoActividad,
+            UsuarioTecnico = usuario,
+            Mensaje = "No hay ordenes pendientes."
+        };
+    }
+
+    private (List<double[]> Coords, double DistanciaAcumM, int TiempoMin) ConstruirRutaVialPuntos(
+        double startLat, double startLon, List<PuntoRutaDto> puntos)
+    {
         EnsureGraphLoaded();
         var rutaCoords = new List<double[]>();
+        if (puntos.Count == 0)
+        {
+            return (rutaCoords, 0.0, 0);
+        }
+
         SnappedPoint curSnap = SnapToNearestSegment(startLat, startLon);
         rutaCoords.Add(new[] { curSnap.CurbLat, curSnap.CurbLon });
 
@@ -755,33 +952,91 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             curSnap = targetSnap;
         }
 
-        double velKmH = 20.0;
-        int tiempoMin = (int)Math.Ceiling((distAcum / 1000.0) / velKmH * 60.0);
-
-        return new RutaCalculadaDto
-        {
-            TipoActividad = tipoActividad,
-            UsuarioTecnico = usuario,
-            PuntoPartidaLat = startLat,
-            PuntoPartidaLon = startLon,
-            CantidadPuntos = puntos.Count,
-            DistanciaTotalM = Math.Round(distAcum, 1),
-            TiempoEstimadoMinutos = tiempoMin,
-            VelocidadKmH = velKmH,
-            Mensaje = $"Ruta vial cargada sobre dbo.Vias con {puntos.Count} puntos.",
-            Puntos = puntos,
-            CoordenadasRuta = rutaCoords
-        };
+        int tiempoMin = (int)Math.Ceiling((distAcum / 1000.0) / 20.0 * 60.0);
+        return (rutaCoords, distAcum, tiempoMin);
     }
 
-    public async Task<MonitoreoRecorridoDto> ObtenerMonitoreoPersonalAsync(string? fecha, string? trabajador, string? actividad)
+    public async Task<List<string>> ObtenerFechasConTelemetriaAsync(string trabajador, string? actividad = null)
     {
         using var conn = new SqlConnection(_connectionString);
         await conn.OpenAsync();
 
-        string targetFecha = !string.IsNullOrWhiteSpace(fecha) ? fecha : "2026-09-26";
-        string targetTrabajador = !string.IsNullOrWhiteSpace(trabajador) ? trabajador : "Pedro";
-        string targetActividad = !string.IsNullOrWhiteSpace(actividad) && !actividad.Equals("Todas", StringComparison.OrdinalIgnoreCase) ? actividad : "Corte";
+        string actNorm = string.IsNullOrWhiteSpace(actividad) || actividad.Equals("Todas", StringComparison.OrdinalIgnoreCase)
+            ? "Todas"
+            : (actividad.StartsWith("Recon", StringComparison.OrdinalIgnoreCase) ? "Reconexion" : "Corte");
+
+        const string sql = @"
+            SELECT CONVERT(varchar(10), CAST(s.FechaHora AS DATE), 120) AS FechaStr
+            FROM dbo.SeguimientoGPS s
+            INNER JOIN dbo.Usuarios u ON u.IdUsuario = s.IdUsuario
+            LEFT JOIN dbo.Asignaciones a ON a.IdAsignacion = s.IdAsignacion
+            WHERE (u.Login = @Trabajador OR u.Nombre = @Trabajador)
+              AND (
+                  @ActNorm = N'Todas'
+                  OR (@ActNorm = N'Reconexion' AND (a.TipoActividad = N'Reconexion' OR s.EstadoOperativo LIKE N'%Recon%' OR s.EstadoOperativo LIKE N'%completado%'))
+                  OR (@ActNorm = N'Corte' AND (a.TipoActividad = N'Corte' OR s.EstadoOperativo IS NULL OR s.EstadoOperativo NOT LIKE N'%Recon%'))
+              )
+            GROUP BY CAST(s.FechaHora AS DATE)
+            ORDER BY CAST(s.FechaHora AS DATE) DESC;";
+
+        return (await conn.QueryAsync<string>(sql, new { Trabajador = trabajador, ActNorm = actNorm })).ToList();
+    }
+
+    public async Task<MonitoreoRecorridoDto> ObtenerMonitoreoPersonalAsync(string? fecha, string? trabajador, string? actividad, int? idAsignacion = null)
+    {
+        using var conn = new SqlConnection(_connectionString);
+        await conn.OpenAsync();
+
+        string actNorm = string.IsNullOrWhiteSpace(actividad) || actividad.Equals("Todas", StringComparison.OrdinalIgnoreCase)
+            ? "Todas"
+            : (actividad.StartsWith("Recon", StringComparison.OrdinalIgnoreCase) ? "Reconexion" : "Corte");
+
+        string targetTrabajador = !string.IsNullOrWhiteSpace(trabajador) && !trabajador.Equals("Todos", StringComparison.OrdinalIgnoreCase)
+            ? trabajador
+            : (actNorm == "Reconexion" ? "Juan" : "Pedro");
+
+        // Detectar rol real del trabajador si actividad llegó como 'Todas'
+        string? tipoRolTecnico = await conn.QueryFirstOrDefaultAsync<string?>(@"
+            SELECT TOP 1 CASE
+                WHEN r.NombreRol IN (N'Reconexion', N'Lecturador') THEN N'Reconexion'
+                WHEN r.NombreRol = N'Cortador' THEN N'Corte'
+                ELSE NULL END
+            FROM dbo.Usuarios u
+            INNER JOIN dbo.UsuariosRoles ur ON ur.IdUsuario = u.IdUsuario
+            INNER JOIN dbo.Roles r ON r.IdRol = ur.IdRol
+            WHERE u.Login = @Trabajador OR u.Nombre = @Trabajador
+            ORDER BY CASE WHEN r.NombreRol = N'Reconexion' THEN 0 ELSE 1 END;",
+            new { Trabajador = targetTrabajador });
+
+        string actEfec = actNorm == "Todas" ? (tipoRolTecnico ?? "Corte") : actNorm;
+        string targetActividad = actEfec == "Reconexion" ? "Reconexión" : "Corte";
+
+        // Resolver asignación objetivo del trabajador para dibujar los puntos reales de corte / reconexión
+        int? resolvedAsigId = idAsignacion;
+        if (!resolvedAsigId.HasValue || resolvedAsigId.Value <= 0)
+        {
+            resolvedAsigId = await conn.QueryFirstOrDefaultAsync<int?>(@"
+                SELECT TOP 1 a.IdAsignacion
+                FROM dbo.Asignaciones a
+                INNER JOIN dbo.Usuarios u ON u.IdUsuario = a.IdUsuario
+                WHERE (u.Login = @Trabajador OR u.Nombre = @Trabajador)
+                  AND a.TipoActividad = @TipoAct
+                  AND a.Estado <> N'Reemplazada'
+                ORDER BY CASE a.Estado WHEN N'En Curso' THEN 0 WHEN N'Pendiente' THEN 1 ELSE 2 END, a.IdAsignacion DESC;",
+                new { Trabajador = targetTrabajador, TipoAct = actEfec });
+        }
+
+        AsignacionDetalleDto? detalleAsig = resolvedAsigId.HasValue && resolvedAsigId.Value > 0
+            ? await ObtenerDetalleAsignacionAsync(resolvedAsigId.Value)
+            : null;
+        var puntosAsignados = detalleAsig?.Puntos ?? new List<PuntoRutaDto>();
+
+        string? targetFecha = !string.IsNullOrWhiteSpace(fecha) ? fecha : null;
+        if (targetFecha == null)
+        {
+            var fechas = await ObtenerFechasConTelemetriaAsync(targetTrabajador, actEfec);
+            targetFecha = fechas.FirstOrDefault() ?? DateTime.Today.ToString("yyyy-MM-dd");
+        }
 
         const string sql = @"
             SELECT 
@@ -798,7 +1053,7 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             FROM dbo.SeguimientoGPS s
             INNER JOIN dbo.Usuarios u ON u.IdUsuario = s.IdUsuario
             LEFT JOIN dbo.DetalleAsignacion d ON d.IdDetalle = s.IdDetalleActual
-            WHERE (@Trabajador = N'Todos' OR u.Login = @Trabajador OR u.Nombre = @Trabajador)
+            WHERE (u.Login = @Trabajador OR u.Nombre = @Trabajador)
               AND CAST(s.FechaHora AS DATE) = CAST(@Fecha AS DATE)
             ORDER BY s.FechaHora ASC;";
 
@@ -808,7 +1063,8 @@ public class DijkstraRoutingService : IDijkstraRoutingService
         })).ToList();
 
         if (posiciones.Count == 0 && targetFecha == "2026-09-26" &&
-            (targetTrabajador.Equals("Pedro", StringComparison.OrdinalIgnoreCase) || targetTrabajador.Equals("Todos", StringComparison.OrdinalIgnoreCase)))
+            targetTrabajador.Equals("Pedro", StringComparison.OrdinalIgnoreCase) &&
+            actEfec != "Reconexion")
         {
             posiciones = GenerarTelemetriaDemo(targetTrabajador, targetFecha);
         }
@@ -841,6 +1097,11 @@ public class DijkstraRoutingService : IDijkstraRoutingService
                 prevSnap = curSnap;
             }
         }
+        else if (detalleAsig != null && detalleAsig.CoordenadasRuta.Count > 1)
+        {
+            rutaVial = detalleAsig.CoordenadasRuta;
+            distTotal = detalleAsig.DistanciaTotalM;
+        }
         distTotal = Math.Round(distTotal, 1);
 
         string ultimaFecha = posiciones.LastOrDefault()?.FechaHora.ToString("yyyy-MM-dd HH:mm:ss") ?? $"{targetFecha} --:--:--";
@@ -853,13 +1114,15 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             DistanciaTotalM = distTotal,
             NombreTrabajador = targetTrabajador,
             Actividad = targetActividad,
+            IdAsignacion = resolvedAsigId,
             UltimaPosicionFecha = ultimaFecha,
             Posiciones = posiciones,
+            PuntosAsignados = puntosAsignados,
             CoordenadasRutaVial = rutaVial
         };
     }
 
-    public async Task<bool> RegistrarPosicionGpsAsync(string usuario, double lat, double lon, double velocidad, double rumbo, double precision, string? estado)
+    public async Task<bool> RegistrarPosicionGpsAsync(string usuario, double lat, double lon, double velocidad, double rumbo, double precision, string? estado, int? idAsignacion = null)
     {
         using var conn = new SqlConnection(_connectionString);
         await conn.OpenAsync();
@@ -873,11 +1136,12 @@ public class DijkstraRoutingService : IDijkstraRoutingService
 
         const string sql = @"
             INSERT INTO dbo.SeguimientoGPS
-            (IdUsuario, FechaHora, Latitud, Longitud, Velocidad, Rumbo, PrecisionGPS, EstadoOperativo)
-            VALUES (@IdUsuario, SYSDATETIME(), @Latitud, @Longitud, @Velocidad, @Rumbo, @Precision, @Estado);";
+            (IdUsuario, IdAsignacion, FechaHora, Latitud, Longitud, Velocidad, Rumbo, PrecisionGPS, EstadoOperativo)
+            VALUES (@IdUsuario, @IdAsignacion, SYSDATETIME(), @Latitud, @Longitud, @Velocidad, @Rumbo, @Precision, @Estado);";
 
         int res = await conn.ExecuteAsync(sql, new {
             IdUsuario = idUsuario,
+            IdAsignacion = idAsignacion,
             Latitud = lat,
             Longitud = lon,
             Velocidad = velocidad,
@@ -987,15 +1251,24 @@ public class DijkstraRoutingService : IDijkstraRoutingService
             {
                 await conn.ExecuteAsync(@"
                     UPDATE a
-                       SET a.Estado = N'Finalizado',
-                           a.FechaFin = SYSDATETIME()
+                       SET a.Estado = CASE
+                               WHEN NOT EXISTS (
+                                   SELECT 1 FROM dbo.DetalleAsignacion d2
+                                   WHERE d2.IdAsignacion = a.IdAsignacion AND d2.EstadoOrden = N'Pendiente'
+                               ) THEN N'Finalizado'
+                               ELSE N'En Curso'
+                           END,
+                           a.FechaInicio = ISNULL(a.FechaInicio, SYSDATETIME()),
+                           a.FechaFin = CASE
+                               WHEN NOT EXISTS (
+                                   SELECT 1 FROM dbo.DetalleAsignacion d2
+                                   WHERE d2.IdAsignacion = a.IdAsignacion AND d2.EstadoOrden = N'Pendiente'
+                               ) THEN SYSDATETIME()
+                               ELSE a.FechaFin
+                           END
                     FROM dbo.Asignaciones a
                     INNER JOIN dbo.DetalleAsignacion d ON d.IdAsignacion = a.IdAsignacion
-                    WHERE d.IdDetalle = @TargetIdDetalle
-                      AND NOT EXISTS (
-                          SELECT 1 FROM dbo.DetalleAsignacion d2
-                          WHERE d2.IdAsignacion = a.IdAsignacion AND d2.EstadoOrden = N'Pendiente'
-                      );", new { TargetIdDetalle = targetIdDetalle });
+                    WHERE d.IdDetalle = @TargetIdDetalle;", new { TargetIdDetalle = targetIdDetalle });
             }
         }
 
